@@ -1,0 +1,1376 @@
+/**
+ * CapStage — Logique front-end (Vanilla JS, sans framework)
+ * Fonctionnalités :
+ *  1. Chargement dynamique des offres depuis offres.json
+ *  2. Internationalisation complète FR / EN (interface statique + cartes dynamiques + localStorage)
+ *  3. Filtre Région / Continent (boutons rapides rétro + menu déroulant synchronisé)
+ *  4. Synchronisation automatique des listes déroulantes (Régions / Pays / Domaines)
+ *  5. Filtrage temps réel bilingue (mot-clé sans accent FR/EN, région, pays, domaine, durée, convention FR)
+ *  6. Cas "0 résultat" intelligent avec pré-remplissage du formulaire Formspree
+ *  7. Tracking des clics sortants vers les offres (console + Google Analytics + Clarity)
+ *  8. Modale accessible & envoi fluide des formulaires Formspree
+ */
+
+document.addEventListener("DOMContentLoaded", () => {
+  // --- Références DOM ---
+  const searchInput = document.getElementById("searchInput");
+  const regionSelect = document.getElementById("regionSelect");
+  const regionChips = document.querySelectorAll(".region-chip[data-region]");
+  const countrySelect = document.getElementById("countrySelect");
+  const domainSelect = document.getElementById("domainSelect");
+  const durationSelect = document.getElementById("durationSelect");
+  const conventionCheckbox = document.getElementById("conventionCheckbox");
+
+  const resultsCount = document.getElementById("resultsCount");
+  const resetFiltersBtn = document.getElementById("resetFiltersBtn");
+  const emptyResetBtn = document.getElementById("emptyResetBtn");
+
+  const offersGrid = document.getElementById("offersGrid");
+  const emptyState = document.getElementById("emptyState");
+
+  // Champs du formulaire "0 résultat" (pré-remplis selon la recherche active)
+  const emptyCountryInput = document.getElementById("emptyCountry");
+  const emptyDomainSelect = document.getElementById("emptyDomain");
+  const emptySearchQueryInput = document.getElementById("emptySearchQueryInput");
+
+  // Modale & Langue
+  const langToggleBtn = document.getElementById("langToggleBtn");
+  const alertModal = document.getElementById("alertModal");
+  const openModalBtn = document.getElementById("openModalBtn");
+  const footerOpenModalBtn = document.getElementById("footerOpenModalBtn");
+  const closeModalBtn = document.getElementById("closeModalBtn");
+  const modalEmailInput = document.getElementById("modalEmail");
+  const modalCountryInput = document.getElementById("modalCountry");
+  const modalDomainSelect = document.getElementById("modalDomain");
+
+  // Stockage en mémoire
+  let allOffers = [];
+  let isLoaded = false;
+  let loadFailed = false;
+  let lastFocusedElement = null;
+
+  // =========================================================================
+  // 1. DICTIONNAIRE I18N (FR / EN) & TABLES GÉOGRAPHIQUES / MÉTIERS
+  // =========================================================================
+
+  const STORAGE_LANG_KEY = "capstage_lang";
+
+  const translations = {
+    fr: {
+      pageTitle: "CapStage.OS — Tous les stages à l'étranger au même endroit",
+      navBrandAria: "CapStage - Accueil",
+      navOffers: "[OFFRES]",
+      navReadme: "[README.TXT]",
+      navAlerts: "[ALERTES.MSG]",
+      langToggleAria: "Passer le site en anglais (Switch to English)",
+
+      heroWinTitle: "🌐 welcome_capstage.exe",
+      heroBadge: "PROJET ÉTUDIANT • 100 % GRATUIT",
+      heroTitle: "Tous les stages à l'étranger au même endroit.",
+      heroSubtitle:
+        "Sans passer par des agences payantes. Offres vérifiées et adaptées aux étudiants français.",
+      heroPill1: "[✓] Candidature directe entreprise",
+      heroPill2: "[✓] Zéro frais cachés",
+      heroPill3: "[✓] Filtre convention française",
+
+      searchSectionAria: "Recherche et filtres d'offres",
+      searchWinTitle: "🔍 search_internships.exe",
+      regionShortcutsAria: "Filtrer par continent",
+      regionQuickLabel: "CONTINENT :",
+      regionChipAll: "[Toutes]",
+      regionChipAsia: "[🌏 Asie]",
+      regionChipAfrica: "[🌍 Afrique]",
+      regionChipEurope: "[🇪🇺 Europe]",
+      regionChipNA: "[🌎 Amérique du Nord]",
+      regionChipME: "[🕌 Moyen-Orient]",
+
+      filterSearchLabel: "Recherche mot-clé",
+      filterSearchPlaceholder: "Poste, entreprise, ville (ex. Tokyo, Casablanca...)",
+      filterRegionLabel: "Région",
+      filterRegionAll: "Toutes les régions",
+      filterCountryLabel: "Pays cible",
+      filterCountryAll: "Tous les pays",
+      filterDomainLabel: "Domaine",
+      filterDomainAll: "Tous les domaines",
+      filterDurationLabel: "Durée",
+      filterDurationAll: "Toutes les durées",
+      filterDurationShort: "2–3 mois",
+      filterDurationLong: "4–6 mois",
+      filterConventionLabel: "🇫🇷 Convention de stage française acceptée uniquement",
+      resultsLoading: "Chargement des offres...",
+      resultsError: "Erreur de chargement",
+      resetFilters: "[Réinitialiser]",
+
+      offersSectionAria: "Résultats des offres de stage",
+      offersWinTitle: "📂 offres_stages.db",
+
+      badgeConvention: "✓ Convention FR OK",
+      badgeVisa: "🛂 Visa facilité",
+      badgeRemote: "💻 Télétravail partiel",
+      salaryTooltip: "Gratification indicative",
+      cardCta: "Voir l'offre →",
+
+      emptyTitle: "0_RESULTAT_TROUVE.LOG",
+      emptyText:
+        "Pas encore d'offre pour cette recherche précise — laisse ton e-mail et ton pays cible, je t'envoie les prochaines dès qu'elles tombent.",
+      emptyEmailLabel: "Ton e-mail étudiant ou perso *",
+      emptyEmailPlaceholder: "prenom.nom@ecole.fr",
+      emptyCountryLabel: "Pays souhaité *",
+      emptyCountryPlaceholder: "Ex. Japon, Maroc, Singapour...",
+      emptyDomainLabel: "Domaine recherché *",
+      formDomainPlaceholder: "Choisir un domaine",
+      formDomainOther: "Autre",
+      emptySubmitBtn: "M'alerter dès qu'une offre tombe →",
+      emptyResetBtn: "Voir toutes les offres disponibles",
+
+      readmeWinTitle: "📄 readme_pourquoi_gratuit.txt",
+      why1Title: "0 € d'agence de placement",
+      why1Text:
+        "Beaucoup d'organismes facturent entre 500 € et 2 500 € pour trouver un stage à l'étranger. Ici, tu accèdes directement aux pages carrières des entreprises.",
+      why2Title: "Pensé pour les conventions FR",
+      why2Text:
+        "Chaque offre précise si la convention de stage française tripartite est acceptée ou si des démarches visa simplifiées (VIE, J-1, EIC...) existent.",
+      why3Title: "Mis à jour chaque semaine",
+      why3Text:
+        "Plus besoin d'éplucher 15 jobboards locaux en anglais ou en espagnol : les meilleures offres ouvertes aux internationaux sont réunies ici.",
+
+      newsWinTitle: "📧 new_offers_alert.msg",
+      newsTag: "ALERTE STAGES GRATUITE",
+      newsTitle: "Reçois chaque semaine les nouvelles offres dans ta boîte mail",
+      newsDesc:
+        "Indique le pays et le domaine que tu vises. Dès que de nouvelles offres vérifiées sortent, tu les reçois avant qu'elles ne soient saturées sur LinkedIn.",
+      newsPerk1: "[✓] 100 % gratuit, créé par un étudiant pour les étudiants",
+      newsPerk2: "[✓] Désinscription en 1 clic dès que tu as signé ton stage",
+      sectionEmailLabel: "Ton adresse e-mail *",
+      sectionEmailPlaceholder: "camille.martin@etudiant.fr",
+      sectionCountryLabel: "Pays souhaité *",
+      sectionCountryPlaceholder: "Ex. Japon, Vietnam, Maroc, Canada...",
+      sectionDomainLabel: "Domaine *",
+      sectionDomainPlaceholder: "Sélectionner ton domaine",
+      newsSubmitBtn: "Exécuter l'alerte personnalisée →",
+      newsDisclaimer: "Aucun spam. Tes données ne sont jamais revendues.",
+
+      footerDesc: "— Agrégateur indépendant de stages à l'étranger pour étudiants français.",
+      footerStatus: "STATUT : 100 % GRATUIT",
+      footerAlertBtn: "[OUVRIR ALERTES.MSG]",
+
+      modalWinTitle: "📧 subscribe_alert.exe",
+      modalCloseAria: "Fermer la fenêtre",
+      modalTag: "ALERTE PERSONNALISÉE",
+      modalTitle: "Recevoir les nouvelles offres",
+      modalDesc:
+        "Dis-moi ce que tu cherches : je t'envoie gratuitement les meilleures offres vérifiées dès qu'elles sont publiées.",
+      modalEmailLabel: "Ton adresse e-mail *",
+      modalEmailPlaceholder: "prenom.nom@ecole.fr",
+      modalCountryLabel: "Pays souhaité *",
+      modalCountryPlaceholder: "Ex. Thaïlande, Sénégal, États-Unis...",
+      modalDomainLabel: "Domaine *",
+      modalSubmitBtn: "Activer mon alerte gratuite →",
+      modalDisclaimer: "Zéro spam • Désinscription libre à tout moment.",
+
+      formSending: "Envoi en cours...",
+      formSuccessDemo:
+        "✓ Test réussi ! Remplace « TON_ID_FORMSPREE » dans index.html par ton vrai ID Formspree pour recevoir les inscrits par mail.",
+      formSuccessProd:
+        "🎉 C'est noté ! Tu recevras les prochaines offres correspondant à ta recherche dès leur sortie.",
+      fileProtocolTitle: "Chargement local bloqué par le navigateur",
+      fileProtocolHtml:
+        "Si tu as ouvert <code>index.html</code> en double-cliquant dessus (<code>file://</code>), le navigateur bloque la lecture de <code>offres.json</code> par sécurité. Lance un petit serveur local (ex. extension <strong>Live Server</strong> sur VS Code ou <code>python -m http.server</code>) : sur <strong>GitHub Pages</strong>, tout fonctionnera automatiquement !",
+    },
+
+    en: {
+      pageTitle: "CapStage.OS — All International Internships in One Place",
+      navBrandAria: "CapStage - Home",
+      navOffers: "[OFFERS]",
+      navReadme: "[README.TXT]",
+      navAlerts: "[ALERTS.MSG]",
+      langToggleAria: "Switch language to French (Passer en français)",
+
+      heroWinTitle: "🌐 welcome_capstage.exe",
+      heroBadge: "STUDENT PROJECT • 100% FREE",
+      heroTitle: "All international internships in one place.",
+      heroSubtitle:
+        "Skip paid placement agencies. Verified internships tailored for students from France.",
+      heroPill1: "[✓] Apply directly to companies",
+      heroPill2: "[✓] Zero agency fees",
+      heroPill3: "[✓] French internship agreement filter",
+
+      searchSectionAria: "Search and filter internships",
+      searchWinTitle: "🔍 search_internships.exe",
+      regionShortcutsAria: "Filter by continent",
+      regionQuickLabel: "CONTINENT:",
+      regionChipAll: "[All]",
+      regionChipAsia: "[🌏 Asia]",
+      regionChipAfrica: "[🌍 Africa]",
+      regionChipEurope: "[🇪🇺 Europe]",
+      regionChipNA: "[🌎 North America]",
+      regionChipME: "[🕌 Middle East]",
+
+      filterSearchLabel: "Keyword search",
+      filterSearchPlaceholder: "Role, company, city (e.g. Tokyo, Casablanca...)",
+      filterRegionLabel: "Region",
+      filterRegionAll: "All regions",
+      filterCountryLabel: "Target country",
+      filterCountryAll: "All countries",
+      filterDomainLabel: "Field",
+      filterDomainAll: "All fields",
+      filterDurationLabel: "Duration",
+      filterDurationAll: "All durations",
+      filterDurationShort: "2–3 months",
+      filterDurationLong: "4–6 months",
+      filterConventionLabel: "🇫🇷 French internship agreement accepted only",
+      resultsLoading: "Loading offers...",
+      resultsError: "Loading error",
+      resetFilters: "[Reset filters]",
+
+      offersSectionAria: "Internship search results",
+      offersWinTitle: "📂 internship_offers.db",
+
+      badgeConvention: "✓ French Agreement OK",
+      badgeVisa: "🛂 Visa Support",
+      badgeRemote: "💻 Hybrid / Remote",
+      salaryTooltip: "Estimated compensation",
+      cardCta: "View offer →",
+
+      emptyTitle: "0_RESULTS_FOUND.LOG",
+      emptyText:
+        "No matching internship for this exact search yet — drop your email and target country, and I'll send you the next ones as soon as they land.",
+      emptyEmailLabel: "Your student or personal email *",
+      emptyEmailPlaceholder: "alex.martin@university.edu",
+      emptyCountryLabel: "Target country *",
+      emptyCountryPlaceholder: "E.g. Japan, Morocco, Singapore...",
+      emptyDomainLabel: "Target field *",
+      formDomainPlaceholder: "Choose a field",
+      formDomainOther: "Other",
+      emptySubmitBtn: "Notify me when an offer drops →",
+      emptyResetBtn: "View all available internships",
+
+      readmeWinTitle: "📄 readme_why_free.txt",
+      why1Title: "€0 placement agency fees",
+      why1Text:
+        "Many placement agencies charge €500 to €2,500 just to find an internship abroad. Here, you go straight to official company career pages.",
+      why2Title: "Built for French agreements",
+      why2Text:
+        "Every listing highlights whether a French tripartite internship agreement is accepted and flags streamlined visa tracks (J-1, IEC, VIE...).",
+      why3Title: "Curated every week",
+      why3Text:
+        "No more digging through 15 local job boards in different languages: the best internships open to international students are gathered right here.",
+
+      newsWinTitle: "📧 new_offers_alert.msg",
+      newsTag: "FREE INTERNSHIP ALERTS",
+      newsTitle: "Get new verified internships in your inbox every week",
+      newsDesc:
+        "Tell me your target country and field. Whenever new verified roles go live, you'll get them before they get flooded on LinkedIn.",
+      newsPerk1: "[✓] 100% free, built by a student for students",
+      newsPerk2: "[✓] One-click unsubscribe once you've signed your offer",
+      sectionEmailLabel: "Your email address *",
+      sectionEmailPlaceholder: "camille.martin@university.edu",
+      sectionCountryLabel: "Target country *",
+      sectionCountryPlaceholder: "E.g. Japan, Vietnam, Morocco, Canada...",
+      sectionDomainLabel: "Field *",
+      sectionDomainPlaceholder: "Select your field",
+      newsSubmitBtn: "Activate my custom alert →",
+      newsDisclaimer: "Zero spam. Your data is never sold or shared.",
+
+      footerDesc: "— Independent international internship aggregator for students.",
+      footerStatus: "STATUS: 100% FREE",
+      footerAlertBtn: "[OPEN ALERTS.MSG]",
+
+      modalWinTitle: "📧 subscribe_alert.exe",
+      modalCloseAria: "Close window",
+      modalTag: "CUSTOM EMAIL ALERT",
+      modalTitle: "Get new internship alerts",
+      modalDesc:
+        "Tell me what you're looking for: I'll send you the best verified internships for free as soon as they're posted.",
+      modalEmailLabel: "Your email address *",
+      modalEmailPlaceholder: "alex.martin@university.edu",
+      modalCountryLabel: "Target country *",
+      modalCountryPlaceholder: "E.g. Thailand, Senegal, United States...",
+      modalDomainLabel: "Field *",
+      modalSubmitBtn: "Enable my free alert →",
+      modalDisclaimer: "Zero spam • Unsubscribe anytime in one click.",
+
+      formSending: "Sending...",
+      formSuccessDemo:
+        "✓ Test successful! Replace “TON_ID_FORMSPREE” in index.html with your real Formspree ID to receive sign-ups by email.",
+      formSuccessProd:
+        "🎉 You're on the list! You'll receive the next matching internship offers as soon as they drop.",
+      fileProtocolTitle: "Local file loading blocked by browser",
+      fileProtocolHtml:
+        "If you opened <code>index.html</code> directly via double-click (<code>file://</code>), browsers block reading <code>offres.json</code> for security reasons. Start a local server (e.g. VS Code <strong>Live Server</strong> or <code>python -m http.server</code>) — on <strong>GitHub Pages</strong>, everything works automatically!",
+    },
+  };
+
+  // Régions : traduction EN + icônes
+  const REGION_EN_MAP = {
+    Asie: "Asia",
+    Afrique: "Africa",
+    Europe: "Europe",
+    "Amérique du Nord": "North America",
+    "Moyen-Orient": "Middle East",
+    "Amérique Latine": "Latin America",
+    Océanie: "Oceania",
+  };
+
+  const REGION_ICONS = {
+    Asie: "🌏",
+    Afrique: "🌍",
+    Europe: "🇪🇺",
+    "Amérique du Nord": "🌎",
+    "Moyen-Orient": "🕌",
+    "Amérique Latine": "🌎",
+    Océanie: "🌏",
+  };
+
+  // Correspondance Pays (clé technique FR -> affichage EN)
+  const COUNTRY_EN_MAP = {
+    // Asie
+    Chine: "China",
+    Japon: "Japan",
+    "Corée du Sud": "South Korea",
+    Vietnam: "Vietnam",
+    Thaïlande: "Thailand",
+    Singapour: "Singapore",
+    Taïwan: "Taiwan",
+    "Hong Kong": "Hong Kong",
+    Indonésie: "Indonesia",
+    Malaisie: "Malaysia",
+    Philippines: "Philippines",
+    Inde: "India",
+    Cambodge: "Cambodia",
+    "Sri Lanka": "Sri Lanka",
+    // Moyen-Orient
+    "Émirats arabes unis": "United Arab Emirates",
+    "Arabie saoudite": "Saudi Arabia",
+    Qatar: "Qatar",
+    // Afrique
+    Maroc: "Morocco",
+    "Afrique du Sud": "South Africa",
+    Sénégal: "Senegal",
+    "Côte d'Ivoire": "Ivory Coast",
+    Kenya: "Kenya",
+    Nigeria: "Nigeria",
+    Égypte: "Egypt",
+    Tunisie: "Tunisia",
+    Ghana: "Ghana",
+    Rwanda: "Rwanda",
+    Maurice: "Mauritius",
+    Ouganda: "Uganda",
+    Tanzanie: "Tanzania",
+    Cameroun: "Cameroon",
+    Algérie: "Algeria",
+    Bénin: "Benin",
+    Togo: "Togo",
+    Mali: "Mali",
+    "Burkina Faso": "Burkina Faso",
+    Éthiopie: "Ethiopia",
+    // Europe
+    "Royaume-Uni": "United Kingdom",
+    Espagne: "Spain",
+    Allemagne: "Germany",
+    "Pays-Bas": "Netherlands",
+    Irlande: "Ireland",
+    Suisse: "Switzerland",
+    Belgique: "Belgium",
+    Italie: "Italy",
+    Portugal: "Portugal",
+    Suède: "Sweden",
+    Danemark: "Denmark",
+    Pologne: "Poland",
+    Luxembourg: "Luxembourg",
+    Autriche: "Austria",
+    Finlande: "Finland",
+    Norvège: "Norway",
+    "République tchèque": "Czechia",
+    Roumanie: "Romania",
+    Hongrie: "Hungary",
+    Grèce: "Greece",
+    Bulgarie: "Bulgaria",
+    // Amériques & Océanie
+    "États-Unis": "United States",
+    Canada: "Canada",
+    Mexique: "Mexico",
+    Brésil: "Brazil",
+    Argentine: "Argentina",
+    Colombie: "Colombia",
+    Chili: "Chile",
+    Australie: "Australia",
+    "Nouvelle-Zélande": "New Zealand",
+  };
+
+  // Région par défaut associée aux pays (enrichie automatiquement depuis offres.json)
+  const COUNTRY_REGIONS = {
+    Chine: "Asie",
+    Japon: "Asie",
+    "Corée du Sud": "Asie",
+    Vietnam: "Asie",
+    Thaïlande: "Asie",
+    Singapour: "Asie",
+    Taïwan: "Asie",
+    "Hong Kong": "Asie",
+    Indonésie: "Asie",
+    Malaisie: "Asie",
+    Philippines: "Asie",
+    Inde: "Asie",
+    Cambodge: "Asie",
+    "Sri Lanka": "Asie",
+    "Émirats arabes unis": "Moyen-Orient",
+    "Arabie saoudite": "Moyen-Orient",
+    Qatar: "Moyen-Orient",
+    Maroc: "Afrique",
+    "Afrique du Sud": "Afrique",
+    Sénégal: "Afrique",
+    "Côte d'Ivoire": "Afrique",
+    Kenya: "Afrique",
+    Nigeria: "Afrique",
+    Égypte: "Afrique",
+    Tunisie: "Afrique",
+    Ghana: "Afrique",
+    Rwanda: "Afrique",
+    Maurice: "Afrique",
+    Ouganda: "Afrique",
+    Tanzanie: "Afrique",
+    Cameroun: "Afrique",
+    Algérie: "Afrique",
+    Bénin: "Afrique",
+    Togo: "Afrique",
+    Mali: "Afrique",
+    "Burkina Faso": "Afrique",
+    Éthiopie: "Afrique",
+    "Royaume-Uni": "Europe",
+    Espagne: "Europe",
+    Allemagne: "Europe",
+    "Pays-Bas": "Europe",
+    Irlande: "Europe",
+    Suisse: "Europe",
+    Belgique: "Europe",
+    Italie: "Europe",
+    Portugal: "Europe",
+    Suède: "Europe",
+    Danemark: "Europe",
+    Pologne: "Europe",
+    Luxembourg: "Europe",
+    Autriche: "Europe",
+    Finlande: "Europe",
+    Norvège: "Europe",
+    "République tchèque": "Europe",
+    Roumanie: "Europe",
+    Hongrie: "Europe",
+    Grèce: "Europe",
+    Bulgarie: "Europe",
+    "États-Unis": "Amérique du Nord",
+    Canada: "Amérique du Nord",
+    Mexique: "Amérique Latine",
+    Brésil: "Amérique Latine",
+    Argentine: "Amérique Latine",
+    Colombie: "Amérique Latine",
+    Chili: "Amérique Latine",
+    Australie: "Océanie",
+    "Nouvelle-Zélande": "Océanie",
+  };
+
+  // Drapeaux associés aux pays (enrichi automatiquement depuis offres.json)
+  const COUNTRY_FLAGS = {
+    Chine: "🇨🇳",
+    Japon: "🇯🇵",
+    "Corée du Sud": "🇰🇷",
+    Vietnam: "🇻🇳",
+    Thaïlande: "🇹🇭",
+    Singapour: "🇸🇬",
+    Taïwan: "🇹🇼",
+    "Hong Kong": "🇭🇰",
+    Indonésie: "🇮🇩",
+    Malaisie: "🇲🇾",
+    Philippines: "🇵🇭",
+    Inde: "🇮🇳",
+    "Émirats arabes unis": "🇦🇪",
+    Maroc: "🇲🇦",
+    "Afrique du Sud": "🇿🇦",
+    Sénégal: "🇸🇳",
+    "Côte d'Ivoire": "🇨🇮",
+    Kenya: "🇰🇪",
+    Nigeria: "🇳🇬",
+    Égypte: "🇪🇬",
+    Tunisie: "🇹🇳",
+    Ghana: "🇬🇭",
+    Rwanda: "🇷🇼",
+    "Royaume-Uni": "🇬🇧",
+    Espagne: "🇪🇸",
+    Allemagne: "🇩🇪",
+    "Pays-Bas": "🇳🇱",
+    Irlande: "🇮🇪",
+    Suisse: "🇨🇭",
+    "États-Unis": "🇺🇸",
+    Canada: "🇨🇦",
+    Australie: "🇦🇺",
+  };
+
+  // Correspondance Villes francisées -> Anglais
+  const CITY_EN_MAP = {
+    Pékin: "Beijing",
+    Séoul: "Seoul",
+    "Hô Chi Minh-Ville": "Ho Chi Minh City",
+    Hanoï: "Hanoi",
+    Singapour: "Singapore",
+    Manille: "Manila",
+    Dubaï: "Dubai",
+    "Abou Dabi": "Abu Dhabi",
+    Riyad: "Riyadh",
+    Tanger: "Tangier",
+    Fès: "Fez",
+    "Le Cap": "Cape Town",
+    "Le Caire": "Cairo",
+    Alexandrie: "Alexandria",
+    Alger: "Algiers",
+    "Addis-Abeba": "Addis Ababa",
+    "Port-Louis": "Port Louis",
+    Londres: "London",
+    Édimbourg: "Edinburgh",
+    Barcelone: "Barcelona",
+    Valence: "Valencia",
+    Francfort: "Frankfurt",
+    Hambourg: "Hamburg",
+    Genève: "Geneva",
+    Bruxelles: "Brussels",
+    Lisbonne: "Lisbon",
+    Copenhague: "Copenhagen",
+    Varsovie: "Warsaw",
+    Cracovie: "Krakow",
+    Vienne: "Vienna",
+    Bucarest: "Bucharest",
+    Athènes: "Athens",
+    Montréal: "Montreal",
+    Philadelphie: "Philadelphia",
+    Mexico: "Mexico City",
+    Télétravail: "Remote",
+  };
+
+  // Correspondance Domaines (clé technique FR -> affichage EN)
+  const DOMAIN_EN_MAP = {
+    "Business Development": "Business Development",
+    Marketing: "Marketing",
+    Tech: "Tech",
+    Design: "Design",
+    "Jeux Vidéo": "Video Games",
+    "Transport & Logistique": "Transport & Logistics",
+    "Supply Chain": "Transport & Logistics",
+    Finance: "Finance",
+    Autre: "Other",
+  };
+
+  const REGION_ORDER = [
+    "Asie",
+    "Afrique",
+    "Europe",
+    "Amérique du Nord",
+    "Moyen-Orient",
+    "Amérique Latine",
+    "Océanie",
+  ];
+
+  function getInitialLanguage() {
+    try {
+      const saved = localStorage.getItem(STORAGE_LANG_KEY);
+      if (saved === "en" || saved === "fr") {
+        return saved;
+      }
+    } catch (_) {
+      // Ignore si localStorage est désactivé
+    }
+    return "fr";
+  }
+
+  let currentLang = getInitialLanguage();
+
+  function t(key) {
+    return (translations[currentLang] && translations[currentLang][key]) || translations.fr[key] || key;
+  }
+
+  // =========================================================================
+  // 2. FORMATEURS DYNAMIQUES D'AFFICHAGE (FR / EN)
+  // =========================================================================
+
+  function formatRegion(regionFr) {
+    if (!regionFr) return "";
+    if (currentLang === "en") {
+      return REGION_EN_MAP[regionFr] || regionFr;
+    }
+    return regionFr;
+  }
+
+  function formatCountry(countryFr) {
+    if (!countryFr) return "";
+    if (currentLang === "en") {
+      return COUNTRY_EN_MAP[countryFr] || countryFr;
+    }
+    return countryFr;
+  }
+
+  function formatCity(cityFr) {
+    if (!cityFr) return "";
+    if (currentLang === "en") {
+      return CITY_EN_MAP[cityFr] || cityFr;
+    }
+    return cityFr;
+  }
+
+  function formatDomain(domainFr) {
+    if (!domainFr) return "";
+    if (currentLang === "en") {
+      return DOMAIN_EN_MAP[domainFr] || domainFr;
+    }
+    return domainFr === "Supply Chain" ? "Transport & Logistique" : domainFr;
+  }
+
+  function formatTitle(titleStr) {
+    if (!titleStr || currentLang !== "en") return titleStr || "";
+    return titleStr
+      .replace(/\bÉté\b/g, "Summer")
+      .replace(/\bHiver\b/g, "Winter")
+      .replace(/\bPrintemps\b/g, "Spring")
+      .replace(/\bAutomne\b/g, "Fall");
+  }
+
+  function formatDuration(dureeStr) {
+    if (!dureeStr || currentLang !== "en") return dureeStr || "";
+    if (/^non précisé$/i.test(dureeStr.trim())) return "Not specified";
+    return dureeStr
+      .replace(/(\d+)\s*à\s*(\d+)\s*mois/gi, "$1–$2 months")
+      .replace(/\b1\s*mois\b/gi, "1 month")
+      .replace(/(\d+)\s*mois\b/gi, "$1 months")
+      .replace(/\bsem\./gi, "wks")
+      .replace(/\bsemaines\b/gi, "weeks")
+      .replace(/\bÉté\b/g, "Summer")
+      .replace(/\bHiver\b/g, "Winter")
+      .replace(/\bPrintemps\b/g, "Spring")
+      .replace(/\bAutomne\b/g, "Fall");
+  }
+
+  function formatRemuneration(remStr) {
+    if (!remStr || currentLang !== "en") return remStr || "";
+    return remStr
+      .replace(/\/\s*mois\b/gi, "/ month")
+      .replace(/\bRémunéré\b/gi, "Paid")
+      .replace(/\baide logement\b/gi, "housing allowance")
+      .replace(/\blogement\b/gi, "housing");
+  }
+
+  function formatPubDate(dateStr) {
+    if (!dateStr || currentLang !== "en") return dateStr || "";
+    const trimmed = dateStr.trim();
+
+    if (/^aujourd'hui$/i.test(trimmed)) return "Today";
+    if (/^hier$/i.test(trimmed)) return "Yesterday";
+    if (/^récent$/i.test(trimmed)) return "Recent";
+    if (/^il y a 1 jour$/i.test(trimmed)) return "1 day ago";
+
+    const daysMatch = trimmed.match(/^il y a (\d+) jours$/i);
+    if (daysMatch) return `${daysMatch[1]} days ago`;
+
+    if (/^il y a 1 semaine$/i.test(trimmed)) return "1 week ago";
+    const weeksMatch = trimmed.match(/^il y a (\d+) semaines$/i);
+    if (weeksMatch) return `${weeksMatch[1]} weeks ago`;
+
+    if (/^il y a 1 mois$/i.test(trimmed)) return "1 month ago";
+    const monthsMatch = trimmed.match(/^il y a (\d+) mois$/i);
+    if (monthsMatch) return `${monthsMatch[1]} months ago`;
+
+    return trimmed;
+  }
+
+  function formatResultsCount(count) {
+    if (currentLang === "en") {
+      return `${count} ${count === 1 ? "offer" : "offers"} found`;
+    }
+    const plural = count > 1 ? "s" : "";
+    return `${count} offre${plural} trouvée${plural}`;
+  }
+
+  // =========================================================================
+  // 3. SYNCHRONISATION DES MENUS DÉROULANTS & LANGUE (FR / EN)
+  // =========================================================================
+
+  function getOfferRegion(offer) {
+    return offer.region || COUNTRY_REGIONS[offer.pays] || "Europe";
+  }
+
+  /**
+   * Met à jour le filtre Région (#regionSelect + boutons rapides .region-chip) :
+   * masque automatiquement toute région ayant 0 offre dans allOffers une fois les données chargées,
+   * et traduit les intitulés selon la langue active.
+   */
+  function populateRegionFilter() {
+    if (!regionSelect) return;
+
+    const previousRegion = regionSelect.value;
+
+    if (!isLoaded) {
+      Array.from(regionSelect.options).forEach((opt) => {
+        if (!opt.value) {
+          opt.textContent = t("filterRegionAll");
+        } else {
+          const icon = REGION_ICONS[opt.value] || "🌍";
+          opt.textContent = `${icon} ${formatRegion(opt.value)}`;
+        }
+      });
+      regionSelect.value = previousRegion;
+      return;
+    }
+
+    const activeRegions = new Set(
+      allOffers.map((offer) => getOfferRegion(offer)).filter(Boolean)
+    );
+
+    // Masque les boutons rapides de continent qui n'ont aucune offre globale dans offres.json
+    regionChips.forEach((chip) => {
+      const reg = chip.dataset.region || "";
+      chip.hidden = reg !== "" && !activeRegions.has(reg);
+    });
+
+    // Construit la liste ordonnée des régions ayant au moins 1 offre
+    const orderedActiveRegions = [
+      ...REGION_ORDER.filter((reg) => activeRegions.has(reg)),
+      ...Array.from(activeRegions).filter((reg) => !REGION_ORDER.includes(reg)),
+    ];
+
+    regionSelect.innerHTML = "";
+    const defaultOpt = document.createElement("option");
+    defaultOpt.value = "";
+    defaultOpt.textContent = t("filterRegionAll");
+    regionSelect.appendChild(defaultOpt);
+
+    orderedActiveRegions.forEach((regKey) => {
+      const opt = document.createElement("option");
+      opt.value = regKey;
+      const icon = REGION_ICONS[regKey] || "🌍";
+      opt.textContent = `${icon} ${formatRegion(regKey)}`;
+      regionSelect.appendChild(opt);
+    });
+
+    if (previousRegion && activeRegions.has(previousRegion)) {
+      regionSelect.value = previousRegion;
+    } else {
+      regionSelect.value = "";
+    }
+  }
+
+  function syncRegionChipsVisual() {
+    const activeRegion = regionSelect ? regionSelect.value : "";
+    regionChips.forEach((chip) => {
+      chip.classList.toggle("is-active", chip.dataset.region === activeRegion);
+    });
+  }
+
+  /**
+   * Reconstruit #countrySelect strictement à partir des pays ayant au moins 1 offre dans allOffers
+   * (filtrés uniquement par la Région si une région est active — jamais par Domaine, Durée, Mot-clé
+   * ou Convention FR afin de préserver le déclenchement de l'état "0 résultat").
+   */
+  function populateCountrySelect() {
+    const previousCountry = countrySelect.value;
+    const activeRegion = regionSelect ? regionSelect.value : "";
+
+    const countriesSet = new Set();
+    allOffers.forEach((offer) => {
+      if (!offer.pays) return;
+      if (activeRegion && getOfferRegion(offer) !== activeRegion) return;
+      countriesSet.add(offer.pays);
+    });
+
+    const sortedCountries = Array.from(countriesSet).sort((a, b) =>
+      formatCountry(a).localeCompare(formatCountry(b), currentLang, { sensitivity: "base" })
+    );
+
+    countrySelect.innerHTML = "";
+    const defaultOpt = document.createElement("option");
+    defaultOpt.value = "";
+    defaultOpt.textContent = t("filterCountryAll");
+    countrySelect.appendChild(defaultOpt);
+
+    sortedCountries.forEach((countryKey) => {
+      const opt = document.createElement("option");
+      opt.value = countryKey;
+      const flag = COUNTRY_FLAGS[countryKey] || "🌍";
+      opt.textContent = `${flag} ${formatCountry(countryKey)}`;
+      countrySelect.appendChild(opt);
+    });
+
+    if (previousCountry && countriesSet.has(previousCountry)) {
+      countrySelect.value = previousCountry;
+    } else {
+      countrySelect.value = "";
+    }
+  }
+
+  function updateDomainSelectLabels() {
+    const sectionDomainSelect = document.getElementById("sectionDomain");
+    const selects = [domainSelect, emptyDomainSelect, sectionDomainSelect, modalDomainSelect].filter(
+      Boolean
+    );
+
+    selects.forEach((sel) => {
+      const currentVal = sel.value;
+      Array.from(sel.options).forEach((opt) => {
+        if (!opt.value) return;
+        opt.textContent = formatDomain(opt.value);
+      });
+      sel.value = currentVal;
+    });
+  }
+
+  function setLanguage(lang) {
+    currentLang = lang === "en" ? "en" : "fr";
+
+    try {
+      localStorage.setItem(STORAGE_LANG_KEY, currentLang);
+    } catch (_) {
+      // Ignore si localStorage est restreint
+    }
+
+    document.documentElement.lang = currentLang;
+    document.documentElement.dataset.lang = currentLang;
+    document.title = t("pageTitle");
+
+    if (langToggleBtn) {
+      langToggleBtn.setAttribute("aria-label", t("langToggleAria"));
+      langToggleBtn.querySelectorAll("[data-lang-choice]").forEach((el) => {
+        el.classList.toggle("is-active", el.dataset.langChoice === currentLang);
+      });
+    }
+
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const key = el.getAttribute("data-i18n");
+      if (key) {
+        el.textContent = t(key);
+      }
+    });
+
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+      const key = el.getAttribute("data-i18n-placeholder");
+      if (key) {
+        el.setAttribute("placeholder", t(key));
+      }
+    });
+
+    document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+      const key = el.getAttribute("data-i18n-aria");
+      if (key) {
+        el.setAttribute("aria-label", t(key));
+      }
+    });
+
+    populateRegionFilter();
+    populateCountrySelect();
+    updateDomainSelectLabels();
+    syncRegionChipsVisual();
+
+    document.querySelectorAll(".form-feedback[data-feedback-key]").forEach((el) => {
+      el.textContent = t(el.dataset.feedbackKey);
+    });
+
+    if (loadFailed) {
+      renderLoadError();
+    } else if (isLoaded) {
+      applyFilters();
+    }
+  }
+
+  if (langToggleBtn) {
+    langToggleBtn.addEventListener("click", () => {
+      setLanguage(currentLang === "fr" ? "en" : "fr");
+    });
+  }
+
+  // =========================================================================
+  // 4. UTILITAIRES (Normalisation de texte & sécurité XSS)
+  // =========================================================================
+
+  function normalizeText(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str ?? "";
+    return div.innerHTML;
+  }
+
+  // =========================================================================
+  // 5. CHARGEMENT DES DONNÉES (offres.json)
+  // =========================================================================
+
+  function renderLoadError() {
+    resultsCount.textContent = t("resultsError");
+    offersGrid.hidden = false;
+    emptyState.hidden = true;
+    offersGrid.innerHTML = `
+      <div class="empty-state" style="grid-column: 1 / -1;">
+        <div class="empty-state-icon">⚠️</div>
+        <h2 class="empty-state-title">${escapeHtml(t("fileProtocolTitle"))}</h2>
+        <p class="empty-state-text">${t("fileProtocolHtml")}</p>
+      </div>
+    `;
+  }
+
+  async function loadOffers() {
+    try {
+      const response = await fetch("./offres.json");
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+      allOffers = Array.isArray(data) ? data : [];
+      isLoaded = true;
+      loadFailed = false;
+
+      syncSelectOptionsWithData(allOffers);
+      applyFilters();
+    } catch (error) {
+      console.error("[CapStage] Impossible de charger offres.json :", error);
+      loadFailed = true;
+      renderLoadError();
+    }
+  }
+
+  function syncSelectOptionsWithData(offers) {
+    const existingDomains = new Set(
+      Array.from(domainSelect.options).map((opt) => opt.value)
+    );
+
+    offers.forEach((offer) => {
+      if (offer.pays) {
+        if (offer.drapeau && !COUNTRY_FLAGS[offer.pays]) {
+          COUNTRY_FLAGS[offer.pays] = offer.drapeau;
+        }
+        if (offer.region && !COUNTRY_REGIONS[offer.pays]) {
+          COUNTRY_REGIONS[offer.pays] = offer.region;
+        }
+      }
+
+      if (offer.domaine && !existingDomains.has(offer.domaine)) {
+        const option = document.createElement("option");
+        option.value = offer.domaine;
+        option.textContent = formatDomain(offer.domaine);
+        domainSelect.appendChild(option);
+        existingDomains.add(offer.domaine);
+      }
+    });
+
+    populateRegionFilter();
+    populateCountrySelect();
+    updateDomainSelectLabels();
+    syncRegionChipsVisual();
+  }
+
+  // =========================================================================
+  // 6. FILTRAGE EN TEMPS RÉEL & AFFICHAGE DES CARTES
+  // =========================================================================
+
+  function hasActiveFilters() {
+    return (
+      searchInput.value.trim() !== "" ||
+      (regionSelect && regionSelect.value !== "") ||
+      countrySelect.value !== "" ||
+      domainSelect.value !== "" ||
+      durationSelect.value !== "" ||
+      conventionCheckbox.checked
+    );
+  }
+
+  function applyFilters() {
+    const query = normalizeText(searchInput.value);
+    const selectedRegion = regionSelect ? regionSelect.value : "";
+    const selectedCountry = countrySelect.value;
+    const selectedDomain = domainSelect.value;
+    const selectedDuration = durationSelect.value;
+    const onlyFrenchConvention = conventionCheckbox.checked;
+
+    const filtered = allOffers.filter((offer) => {
+      const offerRegion = getOfferRegion(offer);
+
+      // 1. Recherche mot-clé bilingue (FR + EN : ville, pays, région, domaine, poste, entreprise)
+      if (query) {
+        const countryEn = COUNTRY_EN_MAP[offer.pays] || "";
+        const cityEn = CITY_EN_MAP[offer.ville] || "";
+        const domainEn = DOMAIN_EN_MAP[offer.domaine] || "";
+        const regionEn = REGION_EN_MAP[offerRegion] || "";
+        const searchableStack = normalizeText(
+          `${offer.titre} ${formatTitle(offer.titre)} ${offer.entreprise} ${offer.ville} ${cityEn} ${offer.pays} ${countryEn} ${offerRegion} ${regionEn} ${offer.domaine} ${domainEn}`
+        );
+        if (!searchableStack.includes(query)) {
+          return false;
+        }
+      }
+
+      // 2. Filtre Région / Continent
+      if (selectedRegion && offerRegion !== selectedRegion) {
+        return false;
+      }
+
+      // 3. Filtre Pays
+      if (selectedCountry && offer.pays !== selectedCountry) {
+        return false;
+      }
+
+      // 4. Filtre Domaine
+      if (selectedDomain && offer.domaine !== selectedDomain) {
+        return false;
+      }
+
+      // 5. Filtre Durée (2-3 mois ou 4-6 mois)
+      if (selectedDuration && offer.dureeCategorie !== selectedDuration) {
+        return false;
+      }
+
+      // 6. Case à cocher Convention française uniquement
+      if (onlyFrenchConvention && !offer.conventionFr) {
+        return false;
+      }
+
+      return true;
+    });
+
+    updateToolbar(filtered.length);
+    renderOffers(filtered);
+  }
+
+  function updateToolbar(count) {
+    resultsCount.textContent = formatResultsCount(count);
+    resetFiltersBtn.hidden = !hasActiveFilters();
+  }
+
+  function renderOffers(offers) {
+    if (offers.length === 0) {
+      offersGrid.innerHTML = "";
+      offersGrid.hidden = true;
+      showSmartEmptyState();
+      return;
+    }
+
+    emptyState.hidden = true;
+    offersGrid.hidden = false;
+
+    offersGrid.innerHTML = offers.map((offer) => createOfferCardHtml(offer)).join("");
+  }
+
+  function createOfferCardHtml(offer) {
+    const displayTitle = formatTitle(offer.titre);
+    const displayDomain = formatDomain(offer.domaine);
+    const displayCity = formatCity(offer.ville);
+    const displayCountry = formatCountry(offer.pays);
+    const displayDuration = formatDuration(offer.duree);
+    const displayRemuneration = formatRemuneration(offer.remuneration);
+    const displayDate = formatPubDate(offer.datePublication);
+
+    const remunerationHtml =
+      displayRemuneration && displayRemuneration.trim() !== ""
+        ? `<span class="detail-chip detail-chip-salary" title="${escapeHtml(t("salaryTooltip"))}">💶 ${escapeHtml(displayRemuneration)}</span>`
+        : "";
+
+    const badges = [];
+    if (offer.conventionFr) {
+      badges.push(`<span class="badge badge-convention">${escapeHtml(t("badgeConvention"))}</span>`);
+    }
+    if (offer.visaFacilite) {
+      badges.push(`<span class="badge badge-visa">${escapeHtml(t("badgeVisa"))}</span>`);
+    }
+    if (offer.teletravailPartiel) {
+      badges.push(`<span class="badge badge-remote">${escapeHtml(t("badgeRemote"))}</span>`);
+    }
+
+    const badgesHtml =
+      badges.length > 0 ? `<div class="offer-badges">${badges.join("")}</div>` : "";
+
+    return `
+      <article class="offer-card">
+        <div class="offer-body">
+          <div class="offer-top">
+            <span class="domain-pill">${escapeHtml(displayDomain)}</span>
+            ${
+              displayDate
+                ? `<span class="offer-date">${escapeHtml(displayDate)}</span>`
+                : ""
+            }
+          </div>
+
+          <h2 class="offer-title">${escapeHtml(displayTitle)}</h2>
+          <p class="offer-company">${escapeHtml(offer.entreprise)}</p>
+
+          <div class="offer-details">
+            <span class="detail-chip">
+              <span aria-hidden="true">${escapeHtml(offer.drapeau || "🌍")}</span>
+              ${escapeHtml(displayCity)}, ${escapeHtml(displayCountry)}
+            </span>
+            <span class="detail-chip">🗓️ ${escapeHtml(displayDuration)}</span>
+            ${remunerationHtml}
+          </div>
+        </div>
+
+        ${badgesHtml}
+
+        <div class="offer-footer">
+          <a
+            href="${escapeHtml(offer.url)}"
+            target="_blank"
+            rel="noopener"
+            class="btn btn-primary offer-cta"
+            data-offer-id="${escapeHtml(offer.id)}"
+            data-offer-title="${escapeHtml(offer.titre)}"
+            data-offer-company="${escapeHtml(offer.entreprise)}"
+            data-offer-country="${escapeHtml(offer.pays)}"
+            data-offer-domain="${escapeHtml(offer.domaine)}"
+          >
+            ${escapeHtml(t("cardCta"))}
+          </a>
+        </div>
+      </article>
+    `;
+  }
+
+  function showSmartEmptyState() {
+    emptyState.hidden = false;
+
+    if (countrySelect.value) {
+      emptyCountryInput.value = formatCountry(countrySelect.value);
+    } else if (regionSelect && regionSelect.value) {
+      emptyCountryInput.value = formatRegion(regionSelect.value);
+    } else if (searchInput.value.trim() && !emptyCountryInput.value) {
+      emptyCountryInput.value = searchInput.value.trim();
+    }
+
+    if (domainSelect.value) {
+      emptyDomainSelect.value = domainSelect.value;
+    }
+
+    const summaryParts = [
+      `lang=${currentLang}`,
+      searchInput.value.trim() ? `mot-clé="${searchInput.value.trim()}"` : null,
+      regionSelect && regionSelect.value ? `région="${regionSelect.value}"` : null,
+      countrySelect.value ? `pays="${countrySelect.value}"` : null,
+      domainSelect.value ? `domaine="${domainSelect.value}"` : null,
+      durationSelect.value ? `durée="${durationSelect.value}"` : null,
+      conventionCheckbox.checked ? "convention_FR_uniquement=oui" : null,
+    ].filter(Boolean);
+
+    emptySearchQueryInput.value = summaryParts.join(" | ");
+  }
+
+  function resetAllFilters() {
+    searchInput.value = "";
+    if (regionSelect) {
+      regionSelect.value = "";
+    }
+    populateCountrySelect();
+    countrySelect.value = "";
+    domainSelect.value = "";
+    durationSelect.value = "";
+    conventionCheckbox.checked = false;
+    syncRegionChipsVisual();
+    applyFilters();
+  }
+
+  // Écouteurs Région (menu déroulant + boutons rapides synchronisés)
+  if (regionSelect) {
+    regionSelect.addEventListener("change", () => {
+      syncRegionChipsVisual();
+      populateCountrySelect();
+      applyFilters();
+    });
+  }
+
+  regionChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const targetRegion = chip.dataset.region || "";
+      if (regionSelect) {
+        regionSelect.value = targetRegion;
+      }
+      syncRegionChipsVisual();
+      populateCountrySelect();
+      applyFilters();
+    });
+  });
+
+  // Écouteurs sur les autres filtres
+  searchInput.addEventListener("input", applyFilters);
+  countrySelect.addEventListener("change", applyFilters);
+  domainSelect.addEventListener("change", applyFilters);
+  durationSelect.addEventListener("change", applyFilters);
+  conventionCheckbox.addEventListener("change", applyFilters);
+  resetFiltersBtn.addEventListener("click", resetAllFilters);
+  emptyResetBtn.addEventListener("click", resetAllFilters);
+
+  // =========================================================================
+  // 7. TRACKING DES CLICS SUR LES OFFRES (Console + GA4 + Clarity)
+  // =========================================================================
+
+  function trackOfferClick(offerData) {
+    console.log("[Analytics] Clic sortant sur une offre :", offerData);
+
+    if (typeof window.gtag === "function") {
+      window.gtag("event", "click_offre", {
+        offer_id: offerData.id,
+        offer_title: offerData.title,
+        company: offerData.company,
+        country: offerData.country,
+        domain: offerData.domain,
+        ui_language: currentLang,
+        outbound_url: offerData.url,
+      });
+    }
+
+    if (typeof window.clarity === "function") {
+      window.clarity("set", "last_clicked_offer", `${offerData.company} - ${offerData.country}`);
+      window.clarity("event", "click_offre");
+    }
+  }
+
+  offersGrid.addEventListener("click", (event) => {
+    const ctaLink = event.target.closest(".offer-cta");
+    if (!ctaLink) return;
+
+    trackOfferClick({
+      id: ctaLink.dataset.offerId,
+      title: ctaLink.dataset.offerTitle,
+      company: ctaLink.dataset.offerCompany,
+      country: ctaLink.dataset.offerCountry,
+      domain: ctaLink.dataset.offerDomain,
+      lang: currentLang,
+      url: ctaLink.href,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // =========================================================================
+  // 8. MODALE "RECEVOIR LES NOUVELLES OFFRES"
+  // =========================================================================
+
+  function openModal() {
+    lastFocusedElement = document.activeElement;
+
+    if (countrySelect.value && !modalCountryInput.value) {
+      modalCountryInput.value = formatCountry(countrySelect.value);
+    } else if (regionSelect && regionSelect.value && !modalCountryInput.value) {
+      modalCountryInput.value = formatRegion(regionSelect.value);
+    }
+    if (domainSelect.value) {
+      modalDomainSelect.value = domainSelect.value;
+    }
+
+    alertModal.hidden = false;
+    document.body.style.overflow = "hidden";
+    setTimeout(() => modalEmailInput.focus(), 50);
+  }
+
+  function closeModal() {
+    alertModal.hidden = true;
+    document.body.style.overflow = "";
+    if (lastFocusedElement) {
+      lastFocusedElement.focus();
+    }
+  }
+
+  openModalBtn.addEventListener("click", openModal);
+  footerOpenModalBtn.addEventListener("click", openModal);
+  closeModalBtn.addEventListener("click", closeModal);
+
+  alertModal.addEventListener("click", (event) => {
+    if (event.target === alertModal) {
+      closeModal();
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !alertModal.hidden) {
+      closeModal();
+    }
+  });
+
+  // =========================================================================
+  // 9. GESTION DES FORMULAIRES FORMSPREE (Mode Démo + Mode Production AJAX)
+  // =========================================================================
+
+  const leadForms = document.querySelectorAll(".lead-form");
+
+  leadForms.forEach((form) => {
+    form.addEventListener("submit", async (event) => {
+      const actionUrl = form.getAttribute("action") || "";
+      const formData = new FormData(form);
+      formData.append("langue_site", currentLang);
+      const payload = Object.fromEntries(formData.entries());
+
+      console.log("[Analytics] Inscription alerte e-mail :", payload);
+
+      if (typeof window.gtag === "function") {
+        window.gtag("event", "generate_lead", {
+          country_target: payload.pays_souhaite,
+          domain_target: payload.domaine,
+          form_source: payload.source_formulaire,
+          ui_language: currentLang,
+        });
+      }
+      if (typeof window.clarity === "function") {
+        window.clarity("event", "inscription_alerte_email");
+      }
+
+      if (actionUrl.includes("TON_ID_FORMSPREE")) {
+        event.preventDefault();
+        showFormSuccess(form, "formSuccessDemo");
+        form.reset();
+        return;
+      }
+
+      event.preventDefault();
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const submitI18nKey = submitBtn ? submitBtn.getAttribute("data-i18n") : null;
+
+      try {
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = t("formSending");
+        }
+
+        const response = await fetch(actionUrl, {
+          method: "POST",
+          body: formData,
+          headers: { Accept: "application/json" },
+        });
+
+        if (response.ok) {
+          showFormSuccess(form, "formSuccessProd");
+          form.reset();
+        } else {
+          form.submit();
+        }
+      } catch (err) {
+        console.error("[CapStage] Erreur lors de l'envoi Formspree :", err);
+        form.submit();
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = submitI18nKey ? t(submitI18nKey) : submitBtn.textContent;
+        }
+      }
+    });
+  });
+
+  function showFormSuccess(form, feedbackKey) {
+    let feedbackEl = form.querySelector(".form-feedback");
+    if (!feedbackEl) {
+      feedbackEl = document.createElement("div");
+      feedbackEl.className = "form-feedback";
+      feedbackEl.setAttribute("role", "status");
+      form.appendChild(feedbackEl);
+    }
+    feedbackEl.dataset.feedbackKey = feedbackKey;
+    feedbackEl.textContent = t(feedbackKey);
+  }
+
+  // Initialisation de la langue mémorisée (fr par défaut), puis chargement des offres
+  setLanguage(currentLang);
+  loadOffers();
+});

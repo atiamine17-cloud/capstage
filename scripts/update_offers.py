@@ -1,0 +1,1553 @@
+#!/usr/bin/env python3
+"""
+CapStage — Automatisation quotidienne des offres de stages à l'étranger
+Interroge gratuitement les API publiques Greenhouse, Lever, Ashby et SmartRecruiters,
+filtre les stages hors de France (avec couverture renforcée Asie & Afrique),
+normalise chaque offre au format exact attendu par le front-end (incluant "region"),
+et fusionne avec scripts/offres_manuelles.json.
+
+Usage local :
+    pip install -r requirements.txt
+    python scripts/update_offers.py
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+import sys
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import requests
+
+# =============================================================================
+# CONFIGURATION GÉNÉRALE
+# =============================================================================
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+COMPANIES_PATH = ROOT_DIR / "scripts" / "companies.json"
+MANUAL_OFFERS_PATH = ROOT_DIR / "scripts" / "offres_manuelles.json"
+OUTPUT_OFFERS_PATH = ROOT_DIR / "offres.json"
+
+REQUEST_TIMEOUT_SEC = 15
+# Limite par entreprise pour garder une sélection variée (priorisant Asie & Afrique)
+MAX_OFFERS_PER_COMPANY = 8
+MIN_TOTAL_OFFERS_SAFEGUARD = 5
+
+HEADERS = {
+    "User-Agent": "CapStageBot/1.0 (+https://github.com; student internship aggregator)",
+    "Accept": "application/json",
+}
+
+# =============================================================================
+# MOTS-CLÉS DE FILTRAGE STAGE (TITRE)
+# =============================================================================
+
+# Doit contenir un vrai terme de stage (avec limites de mots \b pour exclure "Internal" ou "International")
+INTERN_TITLE_POSITIVE_RE = re.compile(
+    r"\b("
+    r"intern|interns|internship|internships|"
+    r"stage|stagiaire|"
+    r"co-op|coop|"
+    r"apprentice|apprenticeship|"
+    r"working\s+student|werkstudent|werkstudentin|praktikum|praktikant(?:in)?|"
+    r"student\s+worker|graduate\s+intern|"
+    r"becario|becaria|prácticas|practicas|estágio|estagio|pfe"
+    r")\b",
+    re.IGNORECASE,
+)
+
+# Exclut les postes CDI qui encadrent des stagiaires ou les contrats d'alternance FR
+INTERN_TITLE_NEGATIVE_RE = re.compile(
+    r"\b("
+    r"intern(?:ship)?\s+program\s+manager|campus\s+recruiter|university\s+recruiter|"
+    r"recruiter|recruiting|coordinator,\s*university|"
+    r"director|head\s+of|vp\s+of|lead\s+engineer|staff\s+engineer|principal|"
+    r"alternance|alternant|alternante"
+    r")\b",
+    re.IGNORECASE,
+)
+
+# Pour SmartRecruiters quand typeOfEmployment == "intern" mais que le titre ne répète pas "Intern"
+SENIOR_FALSE_INTERN_RE = re.compile(
+    r"\b(senior|sr\.|manager|director|lead|principal|staff|head\s+of|vp|chief|specialist\s+ii|engineer\s+ii|engineer\s+iii)\b",
+    re.IGNORECASE,
+)
+
+# =============================================================================
+# GÉOGRAPHIE : PAYS, RÉGIONS, CODES ISO-2, VILLES (ASIE, AFRIQUE, MONDE)
+# =============================================================================
+
+FRANCE_LOCATIONS_RE = re.compile(
+    r"\b("
+    r"france|paris|lyon|marseille|toulouse|bordeaux|nantes|lille|"
+    r"strasbourg|montpellier|rennes|grenoble|nice|sophia[\s-]antipolis|"
+    r"neuilly|boulogne[\s-]billancourt|levallois|courbevoie|la\s+défense|la\s+defense|"
+    r"aix[\s-]en[\s-]provence|puteaux|issy[\s-]les[\s-]moulineaux|saint[\s-]ouen|massy"
+    r")\b",
+    re.IGNORECASE,
+)
+
+COUNTRY_FLAGS: dict[str, str] = {
+    # Asie
+    "Chine": "🇨🇳",
+    "Japon": "🇯🇵",
+    "Corée du Sud": "🇰🇷",
+    "Vietnam": "🇻🇳",
+    "Thaïlande": "🇹🇭",
+    "Singapour": "🇸🇬",
+    "Taïwan": "🇹🇼",
+    "Hong Kong": "🇭🇰",
+    "Indonésie": "🇮🇩",
+    "Malaisie": "🇲🇾",
+    "Philippines": "🇵🇭",
+    "Inde": "🇮🇳",
+    "Cambodge": "🇰🇭",
+    "Sri Lanka": "🇱🇰",
+    # Moyen-Orient
+    "Émirats arabes unis": "🇦🇪",
+    "Arabie saoudite": "🇸🇦",
+    "Qatar": "🇶🇦",
+    # Afrique
+    "Maroc": "🇲🇦",
+    "Afrique du Sud": "🇿🇦",
+    "Sénégal": "🇸🇳",
+    "Côte d'Ivoire": "🇨🇮",
+    "Kenya": "🇰🇪",
+    "Nigeria": "🇳🇬",
+    "Égypte": "🇪🇬",
+    "Tunisie": "🇹🇳",
+    "Ghana": "🇬🇭",
+    "Rwanda": "🇷🇼",
+    "Maurice": "🇲🇺",
+    "Ouganda": "🇺🇬",
+    "Tanzanie": "🇹🇿",
+    "Cameroun": "🇨🇲",
+    "Algérie": "🇩🇿",
+    "Bénin": "🇧🇯",
+    "Togo": "🇹🇬",
+    "Mali": "🇲🇱",
+    "Burkina Faso": "🇧🇫",
+    "Éthiopie": "🇪🇹",
+    # Europe
+    "Royaume-Uni": "🇬🇧",
+    "Espagne": "🇪🇸",
+    "Allemagne": "🇩🇪",
+    "Pays-Bas": "🇳🇱",
+    "Irlande": "🇮🇪",
+    "Suisse": "🇨🇭",
+    "Belgique": "🇧🇪",
+    "Italie": "🇮🇹",
+    "Portugal": "🇵🇹",
+    "Suède": "🇸🇪",
+    "Danemark": "🇩🇰",
+    "Pologne": "🇵🇱",
+    "Luxembourg": "🇱🇺",
+    "Autriche": "🇦🇹",
+    "Finlande": "🇫🇮",
+    "Norvège": "🇳🇴",
+    "République tchèque": "🇨🇿",
+    "Roumanie": "🇷🇴",
+    "Hongrie": "🇭🇺",
+    "Grèce": "🇬🇷",
+    "Bulgarie": "🇧🇬",
+    # Amérique du Nord
+    "États-Unis": "🇺🇸",
+    "Canada": "🇨🇦",
+    # Amérique Latine
+    "Mexique": "🇲🇽",
+    "Brésil": "🇧🇷",
+    "Argentine": "🇦🇷",
+    "Colombie": "🇨🇴",
+    "Chili": "🇨🇱",
+    # Océanie
+    "Australie": "🇦🇺",
+    "Nouvelle-Zélande": "🇳🇿",
+}
+
+COUNTRY_REGIONS: dict[str, str] = {
+    # Asie
+    "Chine": "Asie",
+    "Japon": "Asie",
+    "Corée du Sud": "Asie",
+    "Vietnam": "Asie",
+    "Thaïlande": "Asie",
+    "Singapour": "Asie",
+    "Taïwan": "Asie",
+    "Hong Kong": "Asie",
+    "Indonésie": "Asie",
+    "Malaisie": "Asie",
+    "Philippines": "Asie",
+    "Inde": "Asie",
+    "Cambodge": "Asie",
+    "Sri Lanka": "Asie",
+    # Moyen-Orient
+    "Émirats arabes unis": "Moyen-Orient",
+    "Arabie saoudite": "Moyen-Orient",
+    "Qatar": "Moyen-Orient",
+    # Afrique
+    "Maroc": "Afrique",
+    "Afrique du Sud": "Afrique",
+    "Sénégal": "Afrique",
+    "Côte d'Ivoire": "Afrique",
+    "Kenya": "Afrique",
+    "Nigeria": "Afrique",
+    "Égypte": "Afrique",
+    "Tunisie": "Afrique",
+    "Ghana": "Afrique",
+    "Rwanda": "Afrique",
+    "Maurice": "Afrique",
+    "Ouganda": "Afrique",
+    "Tanzanie": "Afrique",
+    "Cameroun": "Afrique",
+    "Algérie": "Afrique",
+    "Bénin": "Afrique",
+    "Togo": "Afrique",
+    "Mali": "Afrique",
+    "Burkina Faso": "Afrique",
+    "Éthiopie": "Afrique",
+    # Europe
+    "Royaume-Uni": "Europe",
+    "Espagne": "Europe",
+    "Allemagne": "Europe",
+    "Pays-Bas": "Europe",
+    "Irlande": "Europe",
+    "Suisse": "Europe",
+    "Belgique": "Europe",
+    "Italie": "Europe",
+    "Portugal": "Europe",
+    "Suède": "Europe",
+    "Danemark": "Europe",
+    "Pologne": "Europe",
+    "Luxembourg": "Europe",
+    "Autriche": "Europe",
+    "Finlande": "Europe",
+    "Norvège": "Europe",
+    "République tchèque": "Europe",
+    "Roumanie": "Europe",
+    "Hongrie": "Europe",
+    "Grèce": "Europe",
+    "Bulgarie": "Europe",
+    # Amérique du Nord
+    "États-Unis": "Amérique du Nord",
+    "Canada": "Amérique du Nord",
+    # Amérique Latine
+    "Mexique": "Amérique Latine",
+    "Brésil": "Amérique Latine",
+    "Argentine": "Amérique Latine",
+    "Colombie": "Amérique Latine",
+    "Chili": "Amérique Latine",
+    # Océanie
+    "Australie": "Océanie",
+    "Nouvelle-Zélande": "Océanie",
+}
+
+# Codes ISO 3166-1 alpha-2 (utilisés notamment par SmartRecruiters) -> Pays FR
+ISO_COUNTRY_MAP: dict[str, str] = {
+    # Asie
+    "cn": "Chine",
+    "jp": "Japon",
+    "kr": "Corée du Sud",
+    "vn": "Vietnam",
+    "th": "Thaïlande",
+    "sg": "Singapour",
+    "tw": "Taïwan",
+    "hk": "Hong Kong",
+    "id": "Indonésie",
+    "my": "Malaisie",
+    "ph": "Philippines",
+    "in": "Inde",
+    "kh": "Cambodge",
+    "lk": "Sri Lanka",
+    # Moyen-Orient
+    "ae": "Émirats arabes unis",
+    "sa": "Arabie saoudite",
+    "qa": "Qatar",
+    # Afrique
+    "ma": "Maroc",
+    "za": "Afrique du Sud",
+    "sn": "Sénégal",
+    "ci": "Côte d'Ivoire",
+    "ke": "Kenya",
+    "ng": "Nigeria",
+    "eg": "Égypte",
+    "tn": "Tunisie",
+    "gh": "Ghana",
+    "rw": "Rwanda",
+    "mu": "Maurice",
+    "ug": "Ouganda",
+    "tz": "Tanzanie",
+    "cm": "Cameroun",
+    "dz": "Algérie",
+    "bj": "Bénin",
+    "tg": "Togo",
+    "ml": "Mali",
+    "bf": "Burkina Faso",
+    "et": "Éthiopie",
+    # Europe (hors FR)
+    "gb": "Royaume-Uni",
+    "uk": "Royaume-Uni",
+    "es": "Espagne",
+    "de": "Allemagne",
+    "nl": "Pays-Bas",
+    "ie": "Irlande",
+    "ch": "Suisse",
+    "be": "Belgique",
+    "it": "Italie",
+    "pt": "Portugal",
+    "se": "Suède",
+    "dk": "Danemark",
+    "pl": "Pologne",
+    "lu": "Luxembourg",
+    "at": "Autriche",
+    "fi": "Finlande",
+    "no": "Norvège",
+    "cz": "République tchèque",
+    "ro": "Roumanie",
+    "hu": "Hongrie",
+    "gr": "Grèce",
+    "bg": "Bulgarie",
+    # Amériques & Océanie
+    "us": "États-Unis",
+    "ca": "Canada",
+    "mx": "Mexique",
+    "br": "Brésil",
+    "ar": "Argentine",
+    "co": "Colombie",
+    "cl": "Chili",
+    "au": "Australie",
+    "nz": "Nouvelle-Zélande",
+}
+
+# Pays où les conventions de stage françaises (UE/EEE/Suisse + Afrique francophone) sont couramment acceptées
+CONVENTION_FRIENDLY_COUNTRIES = {
+    "Espagne",
+    "Allemagne",
+    "Pays-Bas",
+    "Irlande",
+    "Belgique",
+    "Italie",
+    "Portugal",
+    "Suède",
+    "Danemark",
+    "Pologne",
+    "Luxembourg",
+    "Autriche",
+    "Finlande",
+    "Norvège",
+    "République tchèque",
+    "Roumanie",
+    "Hongrie",
+    "Grèce",
+    "Bulgarie",
+    "Suisse",
+    "Maroc",
+    "Tunisie",
+    "Sénégal",
+    "Côte d'Ivoire",
+}
+
+# Villes connues -> (Ville normalisée FR, Pays FR)
+KNOWN_CITIES: list[tuple[re.Pattern[str], str, str]] = [
+    # --- ASIE ---
+    # Chine
+    (re.compile(r"\bshanghai\b", re.I), "Shanghai", "Chine"),
+    (re.compile(r"\bbeijing\b|\bpékin\b|\bpekin\b", re.I), "Pékin", "Chine"),
+    (re.compile(r"\bshenzhen\b", re.I), "Shenzhen", "Chine"),
+    (re.compile(r"\bguangzhou\b|\bcanton\b", re.I), "Guangzhou", "Chine"),
+    (re.compile(r"\bhangzhou\b", re.I), "Hangzhou", "Chine"),
+    (re.compile(r"\bchengdu\b", re.I), "Chengdu", "Chine"),
+    (re.compile(r"\bqingdao\b", re.I), "Qingdao", "Chine"),
+    (re.compile(r"\bsuzhou\b", re.I), "Suzhou", "Chine"),
+    (re.compile(r"\bnanjing\b", re.I), "Nanjing", "Chine"),
+    # Japon
+    (re.compile(r"\btokyo\b", re.I), "Tokyo", "Japon"),
+    (re.compile(r"\bosaka\b", re.I), "Osaka", "Japon"),
+    (re.compile(r"\bkyoto\b", re.I), "Kyoto", "Japon"),
+    (re.compile(r"\byokohama\b", re.I), "Yokohama", "Japon"),
+    (re.compile(r"\bfukuoka\b", re.I), "Fukuoka", "Japon"),
+    (re.compile(r"\bnagoya\b", re.I), "Nagoya", "Japon"),
+    # Corée du Sud
+    (re.compile(r"\bseoul\b|\bséoul\b", re.I), "Séoul", "Corée du Sud"),
+    (re.compile(r"\bbusan\b", re.I), "Busan", "Corée du Sud"),
+    (re.compile(r"\bpangyo\b|\bseongnam\b", re.I), "Pangyo", "Corée du Sud"),
+    # Vietnam
+    (re.compile(r"\bho\s+chi\s+minh\b|\bhcmc\b|\bsaigon\b", re.I), "Hô Chi Minh-Ville", "Vietnam"),
+    (re.compile(r"\bhanoi\b|\bhanoï\b|\bha\s+noi\b", re.I), "Hanoï", "Vietnam"),
+    (re.compile(r"\bda\s+nang\b|\bdanang\b", re.I), "Da Nang", "Vietnam"),
+    # Thaïlande
+    (re.compile(r"\bbangkok\b", re.I), "Bangkok", "Thaïlande"),
+    (re.compile(r"\bchiang\s+mai\b", re.I), "Chiang Mai", "Thaïlande"),
+    (re.compile(r"\bchonburi\b|\brayong\b", re.I), "Chonburi", "Thaïlande"),
+    # Singapour, Taïwan, Hong Kong
+    (re.compile(r"\bsingapore\b|\bsingapour\b", re.I), "Singapour", "Singapour"),
+    (re.compile(r"\btaipei\b", re.I), "Taipei", "Taïwan"),
+    (re.compile(r"\bhsinchu\b", re.I), "Hsinchu", "Taïwan"),
+    (re.compile(r"\bhong\s+kong\b|\bkowloon\b", re.I), "Hong Kong", "Hong Kong"),
+    # Indonésie, Malaisie, Philippines
+    (re.compile(r"\bjakarta\b", re.I), "Jakarta", "Indonésie"),
+    (re.compile(r"\bbali\b|\bdenpasar\b", re.I), "Bali", "Indonésie"),
+    (re.compile(r"\byogyakarta\b", re.I), "Yogyakarta", "Indonésie"),
+    (re.compile(r"\bbandung\b", re.I), "Bandung", "Indonésie"),
+    (re.compile(r"\bkuala\s+lumpur\b|\bpetaling\s+jaya\b|\bcyberjaya\b", re.I), "Kuala Lumpur", "Malaisie"),
+    (re.compile(r"\bpenang\b|\bgeorge\s+town\b", re.I), "Penang", "Malaisie"),
+    (re.compile(r"\bjohor\s+bahru\b", re.I), "Johor Bahru", "Malaisie"),
+    (re.compile(r"\bmanila\b|\bmanille\b|\bmakati\b|\btaguig\b|\bbonifacio\b", re.I), "Manille", "Philippines"),
+    (re.compile(r"\bcebu\b", re.I), "Cebu", "Philippines"),
+    # Inde
+    (re.compile(r"\bbangalore\b|\bbengaluru\b", re.I), "Bangalore", "Inde"),
+    (re.compile(r"\bmumbai\b|\bbombay\b", re.I), "Mumbai", "Inde"),
+    (re.compile(r"\bhyderabad\b", re.I), "Hyderabad", "Inde"),
+    (re.compile(r"\bnew\s+delhi\b|\bdelhi\b|\bnoida\b", re.I), "New Delhi", "Inde"),
+    (re.compile(r"\bgurgaon\b|\bgurugram\b", re.I), "Gurgaon", "Inde"),
+    (re.compile(r"\bpune\b", re.I), "Pune", "Inde"),
+    (re.compile(r"\bchennai\b", re.I), "Chennai", "Inde"),
+    # Moyen-Orient (Émirats arabes unis, Arabie saoudite, Qatar)
+    (re.compile(r"\bdubai\b|\bdubaï\b", re.I), "Dubaï", "Émirats arabes unis"),
+    (re.compile(r"\babu\s+dhabi\b|\babou\s+dabi\b", re.I), "Abou Dabi", "Émirats arabes unis"),
+    (re.compile(r"\briyadh\b|\briyad\b", re.I), "Riyad", "Arabie saoudite"),
+    (re.compile(r"\bdoha\b", re.I), "Doha", "Qatar"),
+
+    # --- AFRIQUE ---
+    # Maroc
+    (re.compile(r"\bcasablanca\b", re.I), "Casablanca", "Maroc"),
+    (re.compile(r"\brabat\b|\bsalé\b|\btechnopolis\b", re.I), "Rabat", "Maroc"),
+    (re.compile(r"\btangier\b|\btanger\b", re.I), "Tanger", "Maroc"),
+    (re.compile(r"\bmarrakech\b|\bmarrakesh\b", re.I), "Marrakech", "Maroc"),
+    (re.compile(r"\bf[eè]s\b|\bfez\b", re.I), "Fès", "Maroc"),
+    (re.compile(r"\boujda\b", re.I), "Oujda", "Maroc"),
+    (re.compile(r"\bagadir\b", re.I), "Agadir", "Maroc"),
+    (re.compile(r"\bt[eé]touan\b", re.I), "Tétouan", "Maroc"),
+    # Afrique du Sud
+    (re.compile(r"\bcape\s+town\b|\ble\s+cap\b|\bstellenbosch\b", re.I), "Le Cap", "Afrique du Sud"),
+    (re.compile(r"\bjohannesburg\b|\bsandton\b|\bmidrand\b", re.I), "Johannesburg", "Afrique du Sud"),
+    (re.compile(r"\bpretoria\b", re.I), "Pretoria", "Afrique du Sud"),
+    (re.compile(r"\bdurban\b", re.I), "Durban", "Afrique du Sud"),
+    # Afrique de l'Ouest, de l'Est & du Nord
+    (re.compile(r"\bdakar\b", re.I), "Dakar", "Sénégal"),
+    (re.compile(r"\babidjan\b", re.I), "Abidjan", "Côte d'Ivoire"),
+    (re.compile(r"\bnairobi\b", re.I), "Nairobi", "Kenya"),
+    (re.compile(r"\blagos\b", re.I), "Lagos", "Nigeria"),
+    (re.compile(r"\babuja\b", re.I), "Abuja", "Nigeria"),
+    (re.compile(r"\bcairo\b|\ble\s+caire\b|\bgiza\b", re.I), "Le Caire", "Égypte"),
+    (re.compile(r"\balexandria\b|\balexandrie\b", re.I), "Alexandrie", "Égypte"),
+    (re.compile(r"\btunis\b|\bariana\b|\bsfax\b|\bsousse\b", re.I), "Tunis", "Tunisie"),
+    (re.compile(r"\baccra\b", re.I), "Accra", "Ghana"),
+    (re.compile(r"\bkigali\b", re.I), "Kigali", "Rwanda"),
+    (re.compile(r"\bkampala\b", re.I), "Kampala", "Ouganda"),
+    (re.compile(r"\bdar\s+es\s+salaam\b", re.I), "Dar es Salaam", "Tanzanie"),
+    (re.compile(r"\bdouala\b|\byaound[eé]\b", re.I), "Douala", "Cameroun"),
+    (re.compile(r"\balgiers\b|\balger\b", re.I), "Alger", "Algérie"),
+    (re.compile(r"\bcotonou\b", re.I), "Cotonou", "Bénin"),
+    (re.compile(r"\blom[eé]\b", re.I), "Lomé", "Togo"),
+    (re.compile(r"\bbamako\b", re.I), "Bamako", "Mali"),
+    (re.compile(r"\bouagadougou\b", re.I), "Ouagadougou", "Burkina Faso"),
+    (re.compile(r"\baddis\s+ababa\b", re.I), "Addis-Abeba", "Éthiopie"),
+    (re.compile(r"\bport\s+louis\b|\beb[eè]ne\b", re.I), "Port-Louis", "Maurice"),
+
+    # --- EUROPE ---
+    (re.compile(r"\blondon\b|\blondres\b", re.I), "Londres", "Royaume-Uni"),
+    (re.compile(r"\bedinburgh\b", re.I), "Édimbourg", "Royaume-Uni"),
+    (re.compile(r"\bmanchester\b", re.I), "Manchester", "Royaume-Uni"),
+    (re.compile(r"\bcambridge,\s*uk\b|\bcambridge,\s*united\s+kingdom\b", re.I), "Cambridge", "Royaume-Uni"),
+    (re.compile(r"\boxford\b", re.I), "Oxford", "Royaume-Uni"),
+    (re.compile(r"\bbristol\b", re.I), "Bristol", "Royaume-Uni"),
+    (re.compile(r"\bbarcelona\b|\bbarcelone\b", re.I), "Barcelone", "Espagne"),
+    (re.compile(r"\bmadrid\b", re.I), "Madrid", "Espagne"),
+    (re.compile(r"\bvalencia\b", re.I), "Valence", "Espagne"),
+    (re.compile(r"\bm[aá]laga\b", re.I), "Malaga", "Espagne"),
+    (re.compile(r"\bberlin\b", re.I), "Berlin", "Allemagne"),
+    (re.compile(r"\bmunich\b|\bmünchen\b|\bmunchen\b", re.I), "Munich", "Allemagne"),
+    (re.compile(r"\bfrankfurt\b", re.I), "Francfort", "Allemagne"),
+    (re.compile(r"\bhamburg\b", re.I), "Hambourg", "Allemagne"),
+    (re.compile(r"\bstuttgart\b", re.I), "Stuttgart", "Allemagne"),
+    (re.compile(r"\bamsterdam\b", re.I), "Amsterdam", "Pays-Bas"),
+    (re.compile(r"\brotterdam\b", re.I), "Rotterdam", "Pays-Bas"),
+    (re.compile(r"\beindhoven\b", re.I), "Eindhoven", "Pays-Bas"),
+    (re.compile(r"\butrecht\b", re.I), "Utrecht", "Pays-Bas"),
+    (re.compile(r"\bdublin\b", re.I), "Dublin", "Irlande"),
+    (re.compile(r"\bcork\b", re.I), "Cork", "Irlande"),
+    (re.compile(r"\bzurich\b|\bzürich\b", re.I), "Zurich", "Suisse"),
+    (re.compile(r"\bgeneva\b|\bgenève\b", re.I), "Genève", "Suisse"),
+    (re.compile(r"\blausanne\b", re.I), "Lausanne", "Suisse"),
+    (re.compile(r"\bbrussels\b|\bbruxelles\b", re.I), "Bruxelles", "Belgique"),
+    (re.compile(r"\bmilan\b|\bmilano\b", re.I), "Milan", "Italie"),
+    (re.compile(r"\brome\b|\broma\b", re.I), "Rome", "Italie"),
+    (re.compile(r"\blisbon\b|\blisboa\b|\blisbonne\b", re.I), "Lisbonne", "Portugal"),
+    (re.compile(r"\bporto\b", re.I), "Porto", "Portugal"),
+    (re.compile(r"\bstockholm\b", re.I), "Stockholm", "Suède"),
+    (re.compile(r"\bcopenhagen\b|\bkøbenhavn\b", re.I), "Copenhague", "Danemark"),
+    (re.compile(r"\bwarsaw\b|\bwarszawa\b", re.I), "Varsovie", "Pologne"),
+    (re.compile(r"\bkrak[oó]w\b|\bcracow\b", re.I), "Cracovie", "Pologne"),
+    (re.compile(r"\bluxembourg\b", re.I), "Luxembourg", "Luxembourg"),
+    (re.compile(r"\bvienna\b|\bwien\b", re.I), "Vienne", "Autriche"),
+    (re.compile(r"\bhelsinki\b", re.I), "Helsinki", "Finlande"),
+    (re.compile(r"\boslo\b", re.I), "Oslo", "Norvège"),
+    (re.compile(r"\bprague\b|\bpraha\b", re.I), "Prague", "République tchèque"),
+    (re.compile(r"\bbucharest\b|\bbucuresti\b|\bcluj\b", re.I), "Bucarest", "Roumanie"),
+    (re.compile(r"\bbudapest\b", re.I), "Budapest", "Hongrie"),
+    (re.compile(r"\bathens\b|\bathènes\b", re.I), "Athènes", "Grèce"),
+    (re.compile(r"\bsofia\b", re.I), "Sofia", "Bulgarie"),
+
+    # --- AMÉRIQUES & OCÉANIE ---
+    (re.compile(r"\bnew\s+york\b|\bnyc\b|\bbrooklyn\b", re.I), "New York", "États-Unis"),
+    (re.compile(r"\bsan\s+francisco\b", re.I), "San Francisco", "États-Unis"),
+    (re.compile(r"\bboston\b|\bcambridge,\s*ma\b", re.I), "Boston", "États-Unis"),
+    (re.compile(r"\bseattle\b|\bbellevue\b", re.I), "Seattle", "États-Unis"),
+    (re.compile(r"\baustin\b", re.I), "Austin", "États-Unis"),
+    (re.compile(r"\bchicago\b", re.I), "Chicago", "États-Unis"),
+    (re.compile(r"\bmiami\b", re.I), "Miami", "États-Unis"),
+    (re.compile(r"\blos\s+angeles\b|\bsanta\s+monica\b|\birvine\b", re.I), "Los Angeles", "États-Unis"),
+    (re.compile(r"\bpalo\s+alto\b", re.I), "Palo Alto", "États-Unis"),
+    (re.compile(r"\bmountain\s+view\b", re.I), "Mountain View", "États-Unis"),
+    (re.compile(r"\bsunnyvale\b", re.I), "Sunnyvale", "États-Unis"),
+    (re.compile(r"\bsan\s+jose\b", re.I), "San Jose", "États-Unis"),
+    (re.compile(r"\bsan\s+mateo\b|\bredwood\s+city\b|\bfoster\s+city\b", re.I), "San Mateo", "États-Unis"),
+    (re.compile(r"\bmenlo\s+park\b", re.I), "Menlo Park", "États-Unis"),
+    (re.compile(r"\bdenver\b|\bboulder\b", re.I), "Denver", "États-Unis"),
+    (re.compile(r"\batlanta\b", re.I), "Atlanta", "États-Unis"),
+    (re.compile(r"\bwashington,?\s*d\.?c\.?\b|\bmclean\b|\barlington,\s*va\b", re.I), "Washington D.C.", "États-Unis"),
+    (re.compile(r"\bpittsburgh\b", re.I), "Pittsburgh", "États-Unis"),
+    (re.compile(r"\bphiladelphia\b", re.I), "Philadelphie", "États-Unis"),
+    (re.compile(r"\bsan\s+diego\b", re.I), "San Diego", "États-Unis"),
+    (re.compile(r"\btoronto\b", re.I), "Toronto", "Canada"),
+    (re.compile(r"\bmontr[eé]al\b", re.I), "Montréal", "Canada"),
+    (re.compile(r"\bvancouver\b", re.I), "Vancouver", "Canada"),
+    (re.compile(r"\bottawa\b", re.I), "Ottawa", "Canada"),
+    (re.compile(r"\bwaterloo\b", re.I), "Waterloo", "Canada"),
+    (re.compile(r"\bcalgary\b", re.I), "Calgary", "Canada"),
+    (re.compile(r"\bmexico\s+city\b|\bcdmx\b", re.I), "Mexico", "Mexique"),
+    (re.compile(r"\bs[aã]o\s+paulo\b", re.I), "São Paulo", "Brésil"),
+    (re.compile(r"\bbuenos\s+aires\b", re.I), "Buenos Aires", "Argentine"),
+    (re.compile(r"\bbogot[aá]\b", re.I), "Bogota", "Colombie"),
+    (re.compile(r"\bsantiago\b", re.I), "Santiago", "Chili"),
+    (re.compile(r"\bsydney\b", re.I), "Sydney", "Australie"),
+    (re.compile(r"\bmelbourne\b", re.I), "Melbourne", "Australie"),
+    (re.compile(r"\bbrisbane\b", re.I), "Brisbane", "Australie"),
+    (re.compile(r"\bauckland\b", re.I), "Auckland", "Nouvelle-Zélande"),
+]
+
+COUNTRY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    # Asie & Moyen-Orient
+    (re.compile(r"\b(china|chine|prc)\b", re.I), "Chine"),
+    (re.compile(r"\b(japan|japon)\b", re.I), "Japon"),
+    (re.compile(r"\b(south\s+korea|republic\s+of\s+korea|korea|corée)\b", re.I), "Corée du Sud"),
+    (re.compile(r"\b(vietnam|viet\s+nam)\b", re.I), "Vietnam"),
+    (re.compile(r"\b(thailand|thaïlande|thailande)\b", re.I), "Thaïlande"),
+    (re.compile(r"\b(singapore|singapour)\b", re.I), "Singapour"),
+    (re.compile(r"\b(taiwan|taïwan)\b", re.I), "Taïwan"),
+    (re.compile(r"\bhong\s+kong\b", re.I), "Hong Kong"),
+    (re.compile(r"\b(indonesia|indonésie|indonesie)\b", re.I), "Indonésie"),
+    (re.compile(r"\b(malaysia|malaisie)\b", re.I), "Malaisie"),
+    (re.compile(r"\bphilippines\b", re.I), "Philippines"),
+    (re.compile(r"\b(india|inde)\b", re.I), "Inde"),
+    (re.compile(r"\b(cambodia|cambodge)\b", re.I), "Cambodge"),
+    (re.compile(r"\bsri\s+lanka\b", re.I), "Sri Lanka"),
+    (re.compile(r"\b(united\s+arab\s+emirates|\buae\b|émirats)\b", re.I), "Émirats arabes unis"),
+    (re.compile(r"\b(saudi\s+arabia|arabie\s+saoudite)\b", re.I), "Arabie saoudite"),
+    (re.compile(r"\bqatar\b", re.I), "Qatar"),
+    # Afrique
+    (re.compile(r"\b(morocco|maroc)\b", re.I), "Maroc"),
+    (re.compile(r"\b(south\s+africa|afrique\s+du\s+sud)\b", re.I), "Afrique du Sud"),
+    (re.compile(r"\b(senegal|sénégal)\b", re.I), "Sénégal"),
+    (re.compile(r"\b(ivory\s+coast|c[oô]te\s+d['’]ivoire)\b", re.I), "Côte d'Ivoire"),
+    (re.compile(r"\bkenya\b", re.I), "Kenya"),
+    (re.compile(r"\bnigeria\b", re.I), "Nigeria"),
+    (re.compile(r"\b(egypt|égypte|egypte)\b", re.I), "Égypte"),
+    (re.compile(r"\b(tunisia|tunisie)\b", re.I), "Tunisie"),
+    (re.compile(r"\bghana\b", re.I), "Ghana"),
+    (re.compile(r"\brwanda\b", re.I), "Rwanda"),
+    (re.compile(r"\b(mauritius|maurice)\b", re.I), "Maurice"),
+    (re.compile(r"\b(uganda|ouganda)\b", re.I), "Ouganda"),
+    (re.compile(r"\b(tanzania|tanzanie)\b", re.I), "Tanzanie"),
+    (re.compile(r"\b(cameroon|cameroun)\b", re.I), "Cameroun"),
+    (re.compile(r"\b(algeria|algérie)\b", re.I), "Algérie"),
+    (re.compile(r"\b(benin|bénin)\b", re.I), "Bénin"),
+    (re.compile(r"\btogo\b", re.I), "Togo"),
+    (re.compile(r"\bmali\b", re.I), "Mali"),
+    (re.compile(r"\bburkina\s+faso\b", re.I), "Burkina Faso"),
+    (re.compile(r"\b(ethiopia|éthiopie)\b", re.I), "Éthiopie"),
+    # Europe
+    (re.compile(r"\b(united\s+kingdom|great\s+britain|england|scotland|\buk\b)\b", re.I), "Royaume-Uni"),
+    (re.compile(r"\b(spain|españa|espagne)\b", re.I), "Espagne"),
+    (re.compile(r"\b(germany|deutschland|allemagne)\b", re.I), "Allemagne"),
+    (re.compile(r"\b(netherlands|nederland|pays-bas|the\s+netherlands)\b", re.I), "Pays-Bas"),
+    (re.compile(r"\b(ireland|irlande)\b", re.I), "Irlande"),
+    (re.compile(r"\b(switzerland|schweiz|suisse)\b", re.I), "Suisse"),
+    (re.compile(r"\b(belgium|belgique|belgië)\b", re.I), "Belgique"),
+    (re.compile(r"\b(italy|italia|italie)\b", re.I), "Italie"),
+    (re.compile(r"\bportugal\b", re.I), "Portugal"),
+    (re.compile(r"\b(sweden|sverige|suède)\b", re.I), "Suède"),
+    (re.compile(r"\b(denmark|danmark|danemark)\b", re.I), "Danemark"),
+    (re.compile(r"\b(poland|polska|pologne)\b", re.I), "Pologne"),
+    (re.compile(r"\bluxembourg\b", re.I), "Luxembourg"),
+    (re.compile(r"\b(austria|österreich|autriche)\b", re.I), "Autriche"),
+    (re.compile(r"\b(finland|finlande)\b", re.I), "Finlande"),
+    (re.compile(r"\b(norway|norvège)\b", re.I), "Norvège"),
+    (re.compile(r"\b(czech\s+republic|czechia)\b", re.I), "République tchèque"),
+    (re.compile(r"\b(romania|roumanie)\b", re.I), "Roumanie"),
+    (re.compile(r"\b(hungary|hongrie)\b", re.I), "Hongrie"),
+    (re.compile(r"\b(greece|grèce)\b", re.I), "Grèce"),
+    (re.compile(r"\b(bulgaria|bulgarie)\b", re.I), "Bulgarie"),
+    # Amériques & Océanie
+    (re.compile(r"\b(united\s+states|usa|u\.s\.a\.|u\.s\.)\b", re.I), "États-Unis"),
+    (re.compile(r",\s*(CA|NY|MA|TX|WA|IL|FL|GA|CO|PA|VA|DC|NC|NJ|OH|MI|OR|UT|MD|AZ|MN)\b"), "États-Unis"),
+    (re.compile(r"\bcanada\b|,\s*(ON|QC|BC|AB)\b", re.I), "Canada"),
+    (re.compile(r"\b(mexico|mexique)\b", re.I), "Mexique"),
+    (re.compile(r"\b(brazil|brasil|brésil)\b", re.I), "Brésil"),
+    (re.compile(r"\b(argentina|argentine)\b", re.I), "Argentine"),
+    (re.compile(r"\b(colombia|colombie)\b", re.I), "Colombie"),
+    (re.compile(r"\b(chile|chili)\b", re.I), "Chili"),
+    (re.compile(r"\b(australia|australie)\b", re.I), "Australie"),
+    (re.compile(r"\b(new\s+zealand|nouvelle-zélande)\b", re.I), "Nouvelle-Zélande"),
+]
+
+# Studios de jeux vidéo : leurs stages techniques/créatifs remontent prioritairement en "Jeux Vidéo"
+GAMING_COMPANIES = {
+    "riot games",
+    "roblox",
+    "unity",
+    "niantic",
+    "supercell",
+    "epic games",
+    "bungie",
+    "scopely",
+    "pocket gems",
+    "zynga",
+    "ubisoft",
+    "gameloft",
+    "thatgamecompany",
+    "vrchat",
+}
+
+
+# =============================================================================
+# FONCTIONS DE PARSING & HEURISTIQUES MÉTIER
+# =============================================================================
+
+def strip_html(raw_html: str) -> str:
+    """Convertit un contenu HTML en texte brut propre."""
+    if not raw_html:
+        return ""
+    unescaped = html.unescape(html.unescape(raw_html))
+    cleaned = re.sub(r"<[^>]+>", " ", unescaped)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def is_internship_title(title: str) -> bool:
+    """Vérifie que l'intitulé correspond bien à une offre de stage."""
+    if not title:
+        return False
+    if INTERN_TITLE_NEGATIVE_RE.search(title):
+        return False
+    return bool(INTERN_TITLE_POSITIVE_RE.search(title))
+
+
+def get_region_for_country(country_fr: str) -> str:
+    """Retourne la région géographique associée au pays."""
+    return COUNTRY_REGIONS.get(country_fr, "Europe")
+
+
+def _parse_single_chunk(chunk: str, iso_country: str = "") -> tuple[str, str, str, str] | None:
+    """Extrait (ville, pays_fr, drapeau, region) pour un segment géographique."""
+    iso_clean = (iso_country or "").strip().lower()
+    if iso_clean == "fr":
+        return None
+
+    if FRANCE_LOCATIONS_RE.search(chunk):
+        return None
+
+    # 1. Ville internationale connue
+    for city_re, city_fr, country_fr in KNOWN_CITIES:
+        if city_re.search(chunk):
+            # Si un code ISO explicite contredit un homonyme éventuel, priorité au code ISO valide
+            if iso_clean and iso_clean in ISO_COUNTRY_MAP:
+                iso_mapped = ISO_COUNTRY_MAP[iso_clean]
+                if iso_mapped != country_fr:
+                    country_fr = iso_mapped
+            return (
+                city_fr,
+                country_fr,
+                COUNTRY_FLAGS.get(country_fr, "🌍"),
+                get_region_for_country(country_fr),
+            )
+
+    # 2. Code pays ISO 2 lettres fourni par l'ATS (SmartRecruiters, etc.)
+    detected_country: str | None = ISO_COUNTRY_MAP.get(iso_clean) if iso_clean else None
+
+    # 3. Nom de pays ou code d'État dans la chaîne
+    if not detected_country:
+        for country_re, country_fr in COUNTRY_PATTERNS:
+            if country_re.search(chunk):
+                detected_country = country_fr
+                break
+
+    if not detected_country:
+        return None
+
+    parts = [p.strip() for p in chunk.split(",") if p.strip()]
+    city = parts[0] if parts else detected_country
+    city = re.sub(r"^(remote\s*[-–:]\s*)", "", city, flags=re.I).strip()
+    if not city or city.lower() in {"remote", "hybrid", "onsite", "on-site"}:
+        city = "Télétravail" if "remote" in chunk.lower() else detected_country
+
+    return (
+        city,
+        detected_country,
+        COUNTRY_FLAGS.get(detected_country, "🌍"),
+        get_region_for_country(detected_country),
+    )
+
+
+def parse_foreign_location(raw_location: str, iso_country: str = "") -> tuple[str, str, str, str] | None:
+    """
+    Extrait (ville, pays_fr, drapeau, region) hors France.
+    Si une annonce mentionne plusieurs bureaux dans le monde, privilégie l'Asie et l'Afrique.
+    """
+    if (iso_country or "").strip().lower() == "fr":
+        return None
+
+    if not raw_location or not raw_location.strip():
+        if iso_country:
+            return _parse_single_chunk(iso_country, iso_country)
+        return None
+
+    chunks = [c.strip() for c in re.split(r"[;|/•]+", raw_location) if c.strip()]
+    parsed_candidates: list[tuple[str, str, str, str]] = []
+
+    for chunk in chunks:
+        parsed = _parse_single_chunk(chunk, iso_country)
+        if parsed:
+            parsed_candidates.append(parsed)
+
+    if not parsed_candidates:
+        return None
+
+    # Priorité aux bureaux Asie / Afrique / Moyen-Orient lorsqu'une offre est multi-sites
+    for cand in parsed_candidates:
+        if cand[3] in {"Asie", "Afrique", "Moyen-Orient"}:
+            return cand
+
+    return parsed_candidates[0]
+
+
+def classify_domain(
+    title: str,
+    department: str = "",
+    description: str = "",
+    company_name: str = "",
+) -> str:
+    """
+    Classe le poste dans l'un des 8 domaines du site avec ordre de priorité strict :
+    Jeux Vidéo -> Design -> Transport & Logistique -> Finance -> Marketing -> Business Development -> Tech -> Autre
+    """
+    role_text = f"{title} {department}".lower()
+    desc_snippet = (description or "")[:2000].lower()
+    comp_lower = (company_name or "").strip().lower()
+
+    # 1. JEUX VIDÉO
+    is_corporate_non_gaming = bool(
+        re.search(r"\b(finance|accounting|tax|audit|treasury|legal|counsel|payroll|hr\b|human\s+resources)\b", role_text)
+    )
+    if comp_lower in GAMING_COMPANIES and not is_corporate_non_gaming:
+        return "Jeux Vidéo"
+
+    if re.search(
+        r"\b("
+        r"game|games|gaming|gameplay|level\s+design|unreal|unity|esports|e-sports|"
+        r"3d\s+character|game\s+art|narrative\s+design|game\s+design(?:er)?|shader|vfx"
+        r")\b",
+        role_text,
+    ) or re.search(
+        r"\b("
+        r"gameplay|level\s+design|unreal\s+engine|unity\s+3d|game\s+engine|"
+        r"game\s+development|esports|3d\s+character|game\s+art|narrative\s+design|video\s+games?"
+        r")\b",
+        desc_snippet,
+    ):
+        return "Jeux Vidéo"
+
+    # 2. DESIGN
+    if re.search(
+        r"\b("
+        r"ui|ux|ui/ux|ux/ui|product\s+design(?:er)?|graphic\s+design(?:er)?|"
+        r"brand\s+design(?:er)?|visual\s+design(?:er)?|motion(?:\s+design(?:er)?)?|"
+        r"interaction\s+design(?:er)?|industrial\s+design(?:er)?|communication\s+design(?:er)?|"
+        r"design\s+system|design\s+intern|designer|figma|art\s+director|creative|3d\s+artist|illustrator"
+        r")\b",
+        role_text,
+    ):
+        return "Design"
+
+    if not re.search(r"\b(software|engineer|engineering|developer|data|finance|accounting|sales|tax)\b", role_text):
+        if re.search(
+            r"\b(product\s+design|graphic\s+design|brand\s+design|visual\s+design|motion\s+design|art\s+director|3d\s+artist)\b",
+            desc_snippet,
+        ):
+            return "Design"
+
+    # 3. TRANSPORT & LOGISTIQUE
+    is_non_logistics_ops = bool(
+        re.search(
+            r"\b(people\s+operations|hr\s+operations|legal\s+operations|revenue\s+operations|sales\s+operations|marketing\s+operations|security\s+operations|it\s+operations|devsecops|mlops)\b",
+            role_text,
+        )
+    )
+    if not is_non_logistics_ops and re.search(
+        r"\b("
+        r"supply\s+chain|logistics|logistique|transport|transportation|freight|shipping|"
+        r"fleet|warehouse|procurement|sourcing|operations|fulfillment|inventory|"
+        r"manufacturing|aviation|aerospace|maritime|mobility|import|export|demand\s+planning"
+        r")\b",
+        role_text,
+    ):
+        return "Transport & Logistique"
+
+    if not re.search(r"\b(finance|accounting|tax|marketing|legal|people|hr)\b", role_text) and re.search(
+        r"\b("
+        r"supply\s+chain|freight\s+forwarding|fleet\s+management|warehouse\s+operations|"
+        r"maritime|aviation|urban\s+mobility|autonomous\s+vehicles?|autonomous\s+driving|last[- ]mile\s+delivery"
+        r")\b",
+        desc_snippet,
+    ):
+        return "Transport & Logistique"
+
+    # 4. FINANCE
+    if re.search(
+        r"\b(finance|financial|fp&a|accounting|accountant|audit|tax|treasury|actuarial|investment|controller|corporate\s+development|quant|trading)\b",
+        role_text,
+    ):
+        return "Finance"
+
+    # 5. MARKETING
+    if re.search(
+        r"\b(marketing|brand|growth\s+marketing|social\s+media|communications|communication|public\s+relations|content\s+marketing|seo|crm|events|copywriter|community)\b",
+        role_text,
+    ):
+        return "Marketing"
+
+    # 6. BUSINESS DEVELOPMENT
+    if re.search(
+        r"\b(business\s+development|sales|\bbdr\b|\bsdr\b|account\s+executive|partnerships|commercial|account\s+management|customer\s+success|revenue|go-to-market|\bgtm\b)\b",
+        role_text,
+    ):
+        return "Business Development"
+
+    # 7. TECH
+    if re.search(
+        r"\b(software|engineer|engineering|developer|développeur|developpeur|frontend|front-end|backend|back-end|full-stack|fullstack|data|machine\s+learning|\bai\b|ml\b|security|cyber|devops|sre|cloud|mobile|ios|android|product\s+manag(?:er|ement)|research\s+scientist|systems|hardware|robotics|it\s+support|qa|informatique)\b",
+        role_text,
+    ):
+        return "Tech"
+
+    return "Autre"
+
+
+def extract_duration(title: str, description: str, country_fr: str) -> tuple[str, str]:
+    """Détermine (dureeCategorie, duree) parmi ("2-3 mois" | "4-6 mois")."""
+    combined = f"{title} {description[:2500]}".lower()
+
+    weeks_range = re.search(r"\b(\d{1,2})\s*(?:-|–|to)\s*(\d{1,2})\s*weeks\b", combined)
+    if weeks_range:
+        max_w = int(weeks_range.group(2))
+        if max_w <= 14:
+            return "2-3 mois", f"3 mois ({weeks_range.group(1)}–{max_w} sem.)"
+        if max_w <= 28:
+            months = max(4, min(6, round(max_w / 4.3)))
+            return "4-6 mois", f"{months} mois ({max_w} sem.)"
+
+    weeks_single = re.search(r"\b(8|10|11|12|13|14|16|20|24|26)\s*weeks\b", combined)
+    if weeks_single:
+        w = int(weeks_single.group(1))
+        if w <= 14:
+            return "2-3 mois", f"3 mois ({w} sem.)"
+        months = max(4, min(6, round(w / 4.3)))
+        return "4-6 mois", f"{months} mois ({w} sem.)"
+
+    months_range = re.search(r"\b([2-6])\s*(?:-|–|to|à)\s*([3-6])\s*(?:months?|mois)\b", combined)
+    if months_range:
+        m_min, m_max = int(months_range.group(1)), int(months_range.group(2))
+        if m_max <= 3:
+            return "2-3 mois", f"{m_min} à {m_max} mois"
+        return "4-6 mois", f"{m_min} à {m_max} mois"
+
+    months_single = re.search(r"\b([2-6])\s*(?:-|–|\s)?(?:months?|mois)\b", combined)
+    if months_single:
+        m = int(months_single.group(1))
+        if m <= 3:
+            return "2-3 mois", f"{m} mois"
+        return "4-6 mois", f"{m} mois"
+
+    if "pfe" in combined:
+        return "4-6 mois", "6 mois"
+
+    if "summer" in title.lower() and country_fr in {"États-Unis", "Royaume-Uni", "Canada"}:
+        return "2-3 mois", "3 mois"
+
+    if country_fr in {"États-Unis", "Royaume-Uni"}:
+        return "2-3 mois", "Non précisé"
+
+    return "4-6 mois", "Non précisé"
+
+
+def extract_remuneration(description: str, structured_comp: str = "") -> str:
+    """Extrait une mention lisible de la rémunération si elle figure dans l'offre."""
+    if structured_comp and structured_comp.strip():
+        return structured_comp.strip()
+
+    if not description:
+        return ""
+
+    hourly = re.search(
+        r"(\$|USD\s*|CAD\s*|SGD\s*|€|£)\s*(\d{2,3}(?:\.\d{2})?)\s*(?:(?:-|–|to)\s*(?:\$|USD\s*|CAD\s*|SGD\s*|€|£)?\s*(\d{2,3}(?:\.\d{2})?))?\s*(?:/\s*(?:hr|hour)|per\s+hour|\bhourly\b)",
+        description,
+        re.I,
+    )
+    if hourly:
+        sym, low, high = hourly.group(1).strip(), hourly.group(2), hourly.group(3)
+        if high:
+            return f"{low}–{high} {sym} / h"
+        return f"{low} {sym} / h"
+
+    monthly = re.search(
+        r"(\$|€|£|CAD\s*|SGD\s*|HKD\s*|CHF\s*|¥|JPY\s*)\s*(\d[\d,\s]{2,7})\s*(?:/\s*(?:mo|month|mois)|per\s+month|monthly|par\s+mois)",
+        description,
+        re.I,
+    )
+    if monthly:
+        sym = monthly.group(1).strip()
+        amount = monthly.group(2).replace(",", " ").strip()
+        return f"{amount} {sym} / mois"
+
+    return ""
+
+
+def detect_badges(
+    title: str,
+    location_raw: str,
+    description: str,
+    country_fr: str,
+    workplace_hint: str = "",
+) -> tuple[bool, bool, bool]:
+    """Détermine (conventionFr, visaFacilite, teletravailPartiel)."""
+    text_lower = f"{title} {description}".lower()
+    loc_lower = f"{location_raw} {workplace_hint}".lower()
+
+    # 1. Convention de stage française
+    explicit_agreement = bool(
+        re.search(
+            r"(convention\s+de\s+stage|internship\s+agreement|university\s+agreement|school\s+agreement|tripartite|convenio|pflichtpraktikum|\bpfe\b)",
+            text_lower,
+        )
+    )
+    no_agreement = bool(
+        re.search(r"(no\s+internship\s+agreement|cannot\s+sign\s+.*agreement)", text_lower)
+    )
+    convention_fr = False if no_agreement else (explicit_agreement or country_fr in CONVENTION_FRIENDLY_COUNTRIES)
+
+    # 2. Visa facilité (en excluant explicitement "must be authorized to work", "no visa sponsorship", "unable to sponsor")
+    no_sponsorship = bool(
+        re.search(
+            r"("
+            r"must\s+be\s+(?:legally\s+)?authorized\s+to\s+work|"
+            r"no\s+visa\s+sponsorship|"
+            r"without\s+(?:visa\s+)?sponsorship|"
+            r"will\s+not\s+sponsor|"
+            r"cannot\s+sponsor|"
+            r"unable\s+to\s+sponsor|"
+            r"not\s+eligible\s+for\s+(?:visa\s+)?sponsorship"
+            r")",
+            text_lower,
+        )
+    )
+    positive_visa = bool(
+        re.search(
+            r"("
+            r"visa\s+sponsorship|sponsor\s+visas?|j-1(?:\s+visa)?|\bj1\s+visa\b|"
+            r"relocation|work\s+permit|immigration\s+support|visa\s+support"
+            r")",
+            text_lower,
+        )
+    )
+    visa_facilite = (not no_sponsorship) and positive_visa
+
+    # 3. Télétravail partiel / Hybride
+    strictly_onsite = bool(re.search(r"(100%\s*on-?site|fully\s+on-?site|no\s+remote)", text_lower))
+    hybrid_or_remote = bool(
+        re.search(r"\b(hybrid|remote|flexible|télétravail)\b", f"{loc_lower} {text_lower[:1500]}")
+    )
+    teletravail_partiel = (not strictly_onsite) and hybrid_or_remote
+
+    return convention_fr, visa_facilite, teletravail_partiel
+
+
+def format_publication_date(raw_date: Any) -> tuple[str, float]:
+    """Convertit une date ISO ou timestamp ms en libellé français + timestamp de tri."""
+    now = datetime.now(timezone.utc)
+    dt: datetime | None = None
+
+    if isinstance(raw_date, (int, float)):
+        ts = raw_date / 1000.0 if raw_date > 1e11 else float(raw_date)
+        dt = datetime.fromtimestamp(ts, tz=timezone.utc)
+    elif isinstance(raw_date, str) and raw_date.strip():
+        cleaned = raw_date.strip().replace("Z", "+00:00")
+        try:
+            dt = datetime.fromisoformat(cleaned)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+        except ValueError:
+            dt = None
+
+    if not dt:
+        return "Récent", 0.0
+
+    delta_days = max(0, (now - dt).days)
+    ts_sort = dt.timestamp()
+
+    if delta_days == 0:
+        return "Aujourd'hui", ts_sort
+    if delta_days == 1:
+        return "Il y a 1 jour", ts_sort
+    if delta_days < 7:
+        return f"Il y a {delta_days} jours", ts_sort
+    if delta_days < 14:
+        return "Il y a 1 semaine", ts_sort
+    if delta_days <= 30:
+        return f"Il y a {delta_days // 7} semaines", ts_sort
+    return "Récent", ts_sort
+
+
+# =============================================================================
+# CONNECTEURS ATS PUBLICS (GREENHOUSE, LEVER, ASHBY, SMARTRECRUITERS)
+# =============================================================================
+
+def fetch_greenhouse(company: dict[str, str]) -> list[tuple[dict[str, Any], float]]:
+    slug = company["slug"]
+    company_name = company["name"]
+    url = f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true"
+
+    resp = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT_SEC)
+    resp.raise_for_status()
+    jobs = resp.json().get("jobs", [])
+
+    results: list[tuple[dict[str, Any], float]] = []
+    for job in jobs:
+        title = (job.get("title") or "").strip()
+        if not is_internship_title(title):
+            continue
+
+        loc_raw = (job.get("location") or {}).get("name") or ""
+        parsed_loc = parse_foreign_location(loc_raw)
+        if not parsed_loc:
+            continue
+
+        ville, pays, drapeau, region = parsed_loc
+        description = strip_html(job.get("content") or "")
+        departments = job.get("departments") or []
+        dept_name = departments[0].get("name", "") if departments else ""
+
+        domaine = classify_domain(title, dept_name, description, company_name)
+        duree_cat, duree = extract_duration(title, description, pays)
+        remuneration = extract_remuneration(description)
+        conv_fr, visa_ok, remote_ok = detect_badges(title, loc_raw, description, pays)
+        date_label, sort_ts = format_publication_date(job.get("updated_at"))
+
+        offer = {
+            "id": f"gh-{slug}-{job.get('id')}",
+            "titre": title,
+            "entreprise": company_name,
+            "ville": ville,
+            "pays": pays,
+            "region": region,
+            "drapeau": drapeau,
+            "domaine": domaine,
+            "dureeCategorie": duree_cat,
+            "duree": duree,
+            "remuneration": remuneration,
+            "conventionFr": conv_fr,
+            "visaFacilite": visa_ok,
+            "teletravailPartiel": remote_ok,
+            "datePublication": date_label,
+            "url": job.get("absolute_url") or "",
+        }
+        if offer["url"]:
+            results.append((offer, sort_ts))
+
+    return results
+
+
+def fetch_lever(company: dict[str, str]) -> list[tuple[dict[str, Any], float]]:
+    slug = company["slug"]
+    company_name = company["name"]
+    url = f"https://api.lever.co/v0/postings/{slug}?mode=json"
+
+    resp = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT_SEC)
+    resp.raise_for_status()
+    postings = resp.json()
+    if not isinstance(postings, list):
+        return []
+
+    results: list[tuple[dict[str, Any], float]] = []
+    for post in postings:
+        title = (post.get("text") or "").strip()
+        if not is_internship_title(title):
+            continue
+
+        categories = post.get("categories") or {}
+        all_locs = categories.get("allLocations") or []
+        loc_raw = "; ".join(all_locs) if all_locs else (categories.get("location") or "")
+        parsed_loc = parse_foreign_location(loc_raw)
+        if not parsed_loc:
+            continue
+
+        ville, pays, drapeau, region = parsed_loc
+
+        lists_text = " ".join(
+            f"{item.get('text', '')} {strip_html(item.get('content', ''))}"
+            for item in (post.get("lists") or [])
+        )
+        description = f"{post.get('descriptionPlain') or ''} {lists_text}".strip()
+        dept_name = f"{categories.get('department') or ''} {categories.get('team') or ''}"
+
+        structured_comp = ""
+        sal = post.get("salaryRange")
+        if isinstance(sal, dict) and sal.get("min") and sal.get("currency"):
+            cur = sal["currency"]
+            interval = (sal.get("interval") or "").lower()
+            unit = "/ mois" if "month" in interval else ("/ h" if "hour" in interval else "")
+            if unit:
+                structured_comp = f"{int(sal['min'])} {cur} {unit}".strip()
+
+        domaine = classify_domain(title, dept_name, description, company_name)
+        duree_cat, duree = extract_duration(title, description, pays)
+        remuneration = extract_remuneration(description, structured_comp)
+        workplace_hint = post.get("workplaceType") or ""
+        conv_fr, visa_ok, remote_ok = detect_badges(title, loc_raw, description, pays, workplace_hint)
+        date_label, sort_ts = format_publication_date(post.get("createdAt"))
+
+        short_id = str(post.get("id") or "")[:10]
+        offer = {
+            "id": f"lv-{slug}-{short_id}",
+            "titre": title,
+            "entreprise": company_name,
+            "ville": ville,
+            "pays": pays,
+            "region": region,
+            "drapeau": drapeau,
+            "domaine": domaine,
+            "dureeCategorie": duree_cat,
+            "duree": duree,
+            "remuneration": remuneration,
+            "conventionFr": conv_fr,
+            "visaFacilite": visa_ok,
+            "teletravailPartiel": remote_ok,
+            "datePublication": date_label,
+            "url": post.get("hostedUrl") or post.get("applyUrl") or "",
+        }
+        if offer["url"]:
+            results.append((offer, sort_ts))
+
+    return results
+
+
+def fetch_ashby(company: dict[str, str]) -> list[tuple[dict[str, Any], float]]:
+    slug = company["slug"]
+    company_name = company["name"]
+    url = f"https://api.ashbyhq.com/posting-api/job-board/{slug}?includeCompensation=true"
+
+    resp = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT_SEC)
+    resp.raise_for_status()
+    jobs = resp.json().get("jobs", [])
+
+    results: list[tuple[dict[str, Any], float]] = []
+    for job in jobs:
+        if job.get("isListed") is False:
+            continue
+
+        title = (job.get("title") or "").strip()
+        if not is_internship_title(title):
+            continue
+
+        sec_locs = [
+            sec.get("location") or ""
+            for sec in (job.get("secondaryLocations") or [])
+            if isinstance(sec, dict)
+        ]
+        loc_raw = "; ".join([job.get("location") or "", *sec_locs]).strip("; ")
+        parsed_loc = parse_foreign_location(loc_raw)
+        if not parsed_loc:
+            continue
+
+        ville, pays, drapeau, region = parsed_loc
+        description = job.get("descriptionPlain") or strip_html(job.get("descriptionHtml") or "")
+        dept_name = f"{job.get('department') or ''} {job.get('team') or ''}"
+
+        comp = job.get("compensation") or {}
+        structured_comp = ""
+        summary = comp.get("compensationTierSummary") or ""
+        if summary:
+            structured_comp = extract_remuneration(summary)
+
+        domaine = classify_domain(title, dept_name, description, company_name)
+        duree_cat, duree = extract_duration(title, description, pays)
+        remuneration = extract_remuneration(description, structured_comp)
+        workplace_hint = f"{job.get('workplaceType') or ''} {'remote' if job.get('isRemote') else ''}"
+        conv_fr, visa_ok, remote_ok = detect_badges(title, loc_raw, description, pays, workplace_hint)
+        date_label, sort_ts = format_publication_date(job.get("publishedAt"))
+
+        short_id = str(job.get("id") or "")[:10]
+        offer = {
+            "id": f"ab-{slug}-{short_id}",
+            "titre": title,
+            "entreprise": company_name,
+            "ville": ville,
+            "pays": pays,
+            "region": region,
+            "drapeau": drapeau,
+            "domaine": domaine,
+            "dureeCategorie": duree_cat,
+            "duree": duree,
+            "remuneration": remuneration,
+            "conventionFr": conv_fr,
+            "visaFacilite": visa_ok,
+            "teletravailPartiel": remote_ok,
+            "datePublication": date_label,
+            "url": job.get("jobUrl") or job.get("applyUrl") or "",
+        }
+        if offer["url"]:
+            results.append((offer, sort_ts))
+
+    return results
+
+
+def fetch_smartrecruiters(company: dict[str, str]) -> list[tuple[dict[str, Any], float]]:
+    """
+    Interroge l'API publique SmartRecruiters (q=intern & q=stage), filtre les stages
+    hors France, sélectionne les meilleures offres (priorité Asie & Afrique) puis
+    récupère le détail JSON uniquement pour les offres retenues afin de rester ultra-rapide.
+    """
+    slug = company["slug"]
+    company_name = company["name"]
+    base_url = f"https://api.smartrecruiters.com/v1/companies/{slug}/postings"
+
+    raw_by_id: dict[str, dict[str, Any]] = {}
+    for idx, query_term in enumerate(("intern", "stage", "stagiaire", "pfe")):
+        resp = requests.get(
+            base_url,
+            params={"q": query_term, "limit": 100},
+            headers=HEADERS,
+            timeout=REQUEST_TIMEOUT_SEC,
+        )
+        if idx == 0:
+            resp.raise_for_status()
+        elif not resp.ok:
+            continue
+
+        payload = resp.json()
+        items = list(payload.get("content") or [])
+
+        # Si plus de 100 résultats (ex. grands groupes où la page 1 est dominée par la France),
+        # on récupère la page suivante pour capter les offres en Asie & Afrique.
+        if payload.get("totalFound", 0) > 100 and query_term in {"intern", "stage"}:
+            resp_p2 = requests.get(
+                base_url,
+                params={"q": query_term, "limit": 100, "offset": 100},
+                headers=HEADERS,
+                timeout=REQUEST_TIMEOUT_SEC,
+            )
+            if resp_p2.ok:
+                items.extend(resp_p2.json().get("content") or [])
+
+        for item in items:
+            pid = str(item.get("id") or "").strip()
+            if pid and pid not in raw_by_id:
+                raw_by_id[pid] = item
+
+    preliminary: list[tuple[dict[str, Any], float, str]] = []
+    for pid, item in raw_by_id.items():
+        title = (item.get("name") or "").strip()
+        if not is_internship_title(title):
+            continue
+
+        loc_obj = item.get("location") or {}
+        iso_country = (loc_obj.get("country") or "").strip().lower()
+        city_raw = (loc_obj.get("city") or "").strip()
+        region_raw = (loc_obj.get("region") or "").strip()
+        loc_combined = ", ".join(p for p in (city_raw, region_raw) if p)
+
+        parsed_loc = parse_foreign_location(loc_combined, iso_country=iso_country)
+        if not parsed_loc:
+            continue
+
+        ville, pays, drapeau, region = parsed_loc
+        dept_label = str((item.get("department") or {}).get("label") or "")
+        date_label, sort_ts = format_publication_date(item.get("releasedDate"))
+
+        comp_identifier = str((item.get("company") or {}).get("identifier") or slug)
+        fallback_url = f"https://jobs.smartrecruiters.com/{comp_identifier}/{pid}"
+
+        draft_offer = {
+            "id": f"sr-{slug.lower()}-{pid}",
+            "titre": title,
+            "entreprise": company_name,
+            "ville": ville,
+            "pays": pays,
+            "region": region,
+            "drapeau": drapeau,
+            "domaine": classify_domain(title, dept_label, "", company_name),
+            "dureeCategorie": "4-6 mois",
+            "duree": "Non précisé",
+            "remuneration": "",
+            "conventionFr": pays in CONVENTION_FRIENDLY_COUNTRIES,
+            "visaFacilite": False,
+            "teletravailPartiel": bool(loc_obj.get("remote")),
+            "datePublication": date_label,
+            "url": fallback_url,
+            "_dept": dept_label,
+            "_loc_raw": loc_combined,
+            "_remote_flag": bool(loc_obj.get("remote")),
+        }
+        preliminary.append((draft_offer, sort_ts, pid))
+
+    # Pré-sélection équilibrée (priorité Asie & Afrique) pour limiter les appels de détail
+    prelim_pairs = [(o, ts) for o, ts, _ in preliminary]
+    shortlisted = cap_company_offers(prelim_pairs, limit=MAX_OFFERS_PER_COMPANY)
+
+    enriched: list[tuple[dict[str, Any], float]] = []
+    for offer, sort_ts in shortlisted:
+        pid = offer["id"].split("-")[-1]
+        dept_label = offer.pop("_dept", "")
+        loc_raw = offer.pop("_loc_raw", "")
+        remote_flag = offer.pop("_remote_flag", False)
+
+        description = ""
+        try:
+            det_resp = requests.get(
+                f"{base_url}/{pid}",
+                headers=HEADERS,
+                timeout=REQUEST_TIMEOUT_SEC,
+            )
+            if det_resp.ok:
+                det = det_resp.json()
+                posting_url = det.get("postingUrl") or det.get("applyUrl")
+                if posting_url:
+                    offer["url"] = posting_url
+
+                sections = (det.get("jobAd") or {}).get("sections") or {}
+                parts = [
+                    strip_html((sections.get(sec_key) or {}).get("text") or "")
+                    for sec_key in ("jobDescription", "qualifications", "additionalInformation")
+                ]
+                description = " ".join(p for p in parts if p).strip()
+        except requests.RequestException:
+            description = ""
+
+        pays = offer["pays"]
+        offer["domaine"] = classify_domain(offer["titre"], dept_label, description, company_name)
+        duree_cat, duree = extract_duration(offer["titre"], description, pays)
+        offer["dureeCategorie"] = duree_cat
+        offer["duree"] = duree
+        offer["remuneration"] = extract_remuneration(description)
+
+        workplace_hint = "remote" if remote_flag else ""
+        conv_fr, visa_ok, remote_ok = detect_badges(
+            offer["titre"], loc_raw, description, pays, workplace_hint
+        )
+        offer["conventionFr"] = conv_fr
+        offer["visaFacilite"] = visa_ok
+        offer["teletravailPartiel"] = remote_ok or remote_flag
+
+        enriched.append((offer, sort_ts))
+
+    return enriched
+
+
+# =============================================================================
+# SÉLECTION ÉQUILIBRÉE (PRIORITÉ ASIE & AFRIQUE), FUSION & ÉCRITURE JSON
+# =============================================================================
+
+REGION_PRIORITY_SCORE: dict[str, int] = {
+    "Asie": 3,
+    "Afrique": 3,
+    "Moyen-Orient": 2,
+    "Europe": 1,
+    "Amérique Latine": 1,
+    "Océanie": 1,
+    "Amérique du Nord": 0,
+}
+
+
+def cap_company_offers(
+    offers_with_ts: list[tuple[dict[str, Any], float]],
+    limit: int = MAX_OFFERS_PER_COMPANY,
+) -> list[tuple[dict[str, Any], float]]:
+    """
+    Sélectionne jusqu'à `limit` offres par entreprise en donnant la priorité aux offres
+    situées en Asie / Afrique / Moyen-Orient et à la diversité (pays, domaine).
+    """
+    sorted_items = sorted(
+        offers_with_ts,
+        key=lambda item: (REGION_PRIORITY_SCORE.get(item[0].get("region", ""), 0), item[1]),
+        reverse=True,
+    )
+    if len(sorted_items) <= limit:
+        return sorted_items
+
+    selected: list[tuple[dict[str, Any], float]] = []
+    seen_pairs: set[tuple[str, str]] = set()
+    overflow: list[tuple[dict[str, Any], float]] = []
+
+    for offer, ts in sorted_items:
+        pair = (offer["pays"], offer["domaine"])
+        if pair not in seen_pairs and len(selected) < limit:
+            selected.append((offer, ts))
+            seen_pairs.add(pair)
+        else:
+            overflow.append((offer, ts))
+
+    for item in overflow:
+        if len(selected) >= limit:
+            break
+        selected.append(item)
+
+    return selected
+
+
+def load_json_list(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    with path.open("r", encoding="utf-8") as f:
+        data = json.load(f)
+    return data if isinstance(data, list) else []
+
+
+def main() -> int:
+    companies = load_json_list(COMPANIES_PATH)
+    manual_offers = load_json_list(MANUAL_OFFERS_PATH)
+
+    print(f"[CapStage] {len(companies)} entreprises configurées | {len(manual_offers)} offre(s) manuelle(s)")
+
+    scraped_with_ts: list[tuple[dict[str, Any], float]] = []
+    success_boards = 0
+
+    for company in companies:
+        name = company.get("name", "Unknown")
+        ats = (company.get("ats") or "").lower().strip()
+        slug = (company.get("slug") or "").strip()
+
+        if not slug or ats not in {"greenhouse", "lever", "ashby", "smartrecruiters"}:
+            print(f"  [SKIP] Entrée invalide : {company}")
+            continue
+
+        try:
+            if ats == "greenhouse":
+                found = fetch_greenhouse(company)
+                capped = cap_company_offers(found, MAX_OFFERS_PER_COMPANY)
+            elif ats == "lever":
+                found = fetch_lever(company)
+                capped = cap_company_offers(found, MAX_OFFERS_PER_COMPANY)
+            elif ats == "ashby":
+                found = fetch_ashby(company)
+                capped = cap_company_offers(found, MAX_OFFERS_PER_COMPANY)
+            else:
+                capped = fetch_smartrecruiters(company)
+                found = capped
+
+            scraped_with_ts.extend(capped)
+            success_boards += 1
+            print(f"  [OK] {name:<18} ({ats:<15}) -> {len(found)} stage(s) hors FR ({len(capped)} retenu(s))")
+        except requests.HTTPError as exc:
+            status = exc.response.status_code if exc.response is not None else "?"
+            print(f"  [WARN] {name:<18} ({ats}:{slug}) indisponible (HTTP {status})")
+        except requests.RequestException as exc:
+            print(f"  [WARN] {name:<18} ({ats}:{slug}) erreur réseau : {exc}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"  [WARN] {name:<18} ({ats}:{slug}) erreur inattendue : {exc}")
+
+    # Tri global des offres scrapées : les plus récentes d'abord
+    scraped_with_ts.sort(key=lambda item: item[1], reverse=True)
+    scraped_offers = [offer for offer, _ in scraped_with_ts]
+
+    # Fusion : les offres manuelles passent en premier, dédupliquées par URL et ID
+    merged_offers: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    seen_urls: set[str] = set()
+
+    for offer in [*manual_offers, *scraped_offers]:
+        offer_id = str(offer.get("id") or "").strip()
+        offer_url = str(offer.get("url") or "").strip().rstrip("/").lower()
+
+        if not offer_id or not offer_url:
+            continue
+        if offer_id in seen_ids or offer_url in seen_urls:
+            continue
+
+        if offer.get("domaine") == "Supply Chain":
+            offer["domaine"] = "Transport & Logistique"
+
+        if not offer.get("region"):
+            offer["region"] = get_region_for_country(str(offer.get("pays") or ""))
+
+        seen_ids.add(offer_id)
+        seen_urls.add(offer_url)
+        merged_offers.append(offer)
+
+    domain_counts = Counter(offer.get("domaine", "Autre") for offer in merged_offers)
+    region_counts = Counter(offer.get("region", "Europe") for offer in merged_offers)
+
+    print("\n" + "=" * 72)
+    print("RÉSUMÉ DE LA COLLECTE CAPSTAGE")
+    print("=" * 72)
+    print(f"  • Entreprises scannées avec succès : {success_boards}/{len(companies)}")
+    print(f"  • Offres automatiques retenues     : {len(scraped_offers)}")
+    print(f"  • Offres manuelles fusionnées      : {len(manual_offers)}")
+    print(f"  • Total final après déduplication  : {len(merged_offers)}")
+    print("-" * 72)
+    print("  RÉPARTITION PAR RÉGION :")
+    for reg_name in [
+        "Asie",
+        "Afrique",
+        "Moyen-Orient",
+        "Europe",
+        "Amérique du Nord",
+        "Amérique Latine",
+        "Océanie",
+    ]:
+        if reg_name in {"Asie", "Afrique", "Europe", "Amérique du Nord"} or region_counts.get(reg_name, 0) > 0:
+            print(f"    - {reg_name:<24} : {region_counts.get(reg_name, 0)}")
+    print("-" * 72)
+    print("  RÉPARTITION PAR DOMAINE :")
+    for dom_name in [
+        "Tech",
+        "Transport & Logistique",
+        "Jeux Vidéo",
+        "Design",
+        "Finance",
+        "Marketing",
+        "Business Development",
+        "Autre",
+    ]:
+        print(f"    - {dom_name:<24} : {domain_counts.get(dom_name, 0)}")
+    print("=" * 72)
+
+    if len(merged_offers) < MIN_TOTAL_OFFERS_SAFEGUARD:
+        print(
+            f"[GARDE-FOU] Total récupéré ({len(merged_offers)}) inférieur au seuil minimal "
+            f"de {MIN_TOTAL_OFFERS_SAFEGUARD} offres : offres.json existant conservé sans modification."
+        )
+        return 0
+
+    OUTPUT_OFFERS_PATH.write_text(
+        json.dumps(merged_offers, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    print(f"[SUCCÈS] {OUTPUT_OFFERS_PATH.name} mis à jour avec {len(merged_offers)} offres.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

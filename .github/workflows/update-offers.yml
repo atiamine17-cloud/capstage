@@ -1,0 +1,49 @@
+name: Update Internship Offers
+
+on:
+  # Exécution automatique tous les jours à 06h00 UTC (07h00 hiver / 08h00 été à Paris)
+  schedule:
+    - cron: '0 6 * * *'
+
+  # Exécution manuelle en 1 clic depuis l'onglet Actions de GitHub
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-internship-offers
+  cancel-in-progress: false
+
+jobs:
+  update-offers:
+    name: Fetch ATS internships & update offres.json
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run offers scraper
+        run: python scripts/update_offers.py
+
+      - name: Commit and push updated offres.json
+        run: |
+          git add offres.json
+          if git diff --staged --quiet; then
+            echo "Aucun changement détecté dans offres.json."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: mise à jour automatique des offres de stages"
+            git push
+          fi
