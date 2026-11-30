@@ -25,7 +25,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const resetFiltersBtn = document.getElementById("resetFiltersBtn");
   const emptyResetBtn = document.getElementById("emptyResetBtn");
 
+  const offersSection = document.getElementById("offres-db");
+  const filterLoadingState = document.getElementById("filterLoadingState");
   const offersGrid = document.getElementById("offersGrid");
+  const paginationBar = document.getElementById("paginationBar");
   const emptyState = document.getElementById("emptyState");
 
   // Champs du formulaire "0 résultat" (pré-remplis selon la recherche active)
@@ -43,8 +46,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const modalCountryInput = document.getElementById("modalCountry");
   const modalDomainSelect = document.getElementById("modalDomain");
 
+  // Paramètres pagination & micro-chargement
+  const OFFERS_PER_PAGE = 18;
+  const FILTER_LOADING_MS = 400;
+  const SEARCH_DEBOUNCE_MS = 250;
+
   // Stockage en mémoire
   let allOffers = [];
+  let currentFilteredOffers = [];
+  let currentPage = 1;
+  let searchDebounceTimer = null;
+  let filterLoadingTimer = null;
   let isLoaded = false;
   let loadFailed = false;
   let lastFocusedElement = null;
@@ -103,6 +115,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
       offersSectionAria: "Résultats des offres de stage",
       offersWinTitle: "📂 offres_stages.db",
+      filterUpdating: "Actualisation de offres_stages.db...",
+      paginationAria: "Pagination des offres",
+      paginationPrev: "[ < Précédent ]",
+      paginationNext: "[ Suivant > ]",
+      paginationStatus: "Affichage {start}–{end} sur {total} • Page {page} / {pages}",
 
       badgeConvention: "✓ Convention FR OK",
       badgeVisa: "🛂 Visa facilité",
@@ -225,6 +242,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
       offersSectionAria: "Internship search results",
       offersWinTitle: "📂 internship_offers.db",
+      filterUpdating: "Updating offres_stages.db...",
+      paginationAria: "Offers pagination",
+      paginationPrev: "[ < Prev ]",
+      paginationNext: "[ Next > ]",
+      paginationStatus: "Showing {start}–{end} of {total} • Page {page} / {pages}",
 
       badgeConvention: "✓ French Agreement OK",
       badgeVisa: "🛂 Visa Support",
@@ -871,7 +893,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (loadFailed) {
       renderLoadError();
     } else if (isLoaded) {
-      applyFilters();
+      applyFilters({ withLoading: false, resetPage: false });
     }
   }
 
@@ -905,6 +927,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderLoadError() {
     resultsCount.textContent = t("resultsError");
+    if (filterLoadingState) filterLoadingState.hidden = true;
+    if (paginationBar) {
+      paginationBar.innerHTML = "";
+      paginationBar.hidden = true;
+    }
     offersGrid.hidden = false;
     emptyState.hidden = true;
     offersGrid.innerHTML = `
@@ -929,7 +956,7 @@ document.addEventListener("DOMContentLoaded", () => {
       loadFailed = false;
 
       syncSelectOptionsWithData(allOffers);
-      applyFilters();
+      applyFilters({ withLoading: false, resetPage: true });
     } catch (error) {
       console.error("[CapStage] Impossible de charger offres.json :", error);
       loadFailed = true;
@@ -982,7 +1009,9 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
-  function applyFilters() {
+  function applyFilters({ withLoading = false, resetPage = false } = {}) {
+    if (!isLoaded) return;
+
     const query = normalizeText(searchInput.value);
     const selectedRegion = regionSelect ? regionSelect.value : "";
     const selectedCountry = countrySelect.value;
@@ -1035,8 +1064,48 @@ document.addEventListener("DOMContentLoaded", () => {
       return true;
     });
 
-    updateToolbar(filtered.length);
-    renderOffers(filtered);
+    currentFilteredOffers = filtered;
+    if (resetPage) {
+      currentPage = 1;
+    }
+
+    resetFiltersBtn.hidden = !hasActiveFilters();
+
+    if (withLoading) {
+      clearTimeout(filterLoadingTimer);
+      offersGrid.hidden = true;
+      emptyState.hidden = true;
+      if (paginationBar) {
+        paginationBar.hidden = true;
+      }
+      if (filterLoadingState) {
+        filterLoadingState.hidden = true;
+        void filterLoadingState.offsetWidth; // Redémarre proprement l'animation CSS
+        filterLoadingState.hidden = false;
+      }
+
+      filterLoadingTimer = setTimeout(() => {
+        filterLoadingTimer = null;
+        if (filterLoadingState) {
+          filterLoadingState.hidden = true;
+        }
+        updateToolbar(currentFilteredOffers.length);
+        renderCurrentPage();
+      }, FILTER_LOADING_MS);
+      return;
+    }
+
+    // Si un micro-chargement est déjà en cours (ex. clic sur [FR | EN] pendant les 400 ms),
+    // on le laisse terminer naturellement sans l'annuler.
+    if (filterLoadingTimer) {
+      return;
+    }
+
+    if (filterLoadingState) {
+      filterLoadingState.hidden = true;
+    }
+    updateToolbar(currentFilteredOffers.length);
+    renderCurrentPage();
   }
 
   function updateToolbar(count) {
@@ -1044,18 +1113,97 @@ document.addEventListener("DOMContentLoaded", () => {
     resetFiltersBtn.hidden = !hasActiveFilters();
   }
 
-  function renderOffers(offers) {
-    if (offers.length === 0) {
+  function getPaginationTokens(page, totalPages) {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    if (page <= 3) {
+      return [1, 2, 3, 4, "...", totalPages];
+    }
+    if (page >= totalPages - 2) {
+      return [1, "...", totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+    }
+    return [1, "...", page - 1, page, page + 1, "...", totalPages];
+  }
+
+  function renderCurrentPage() {
+    if (currentFilteredOffers.length === 0) {
       offersGrid.innerHTML = "";
       offersGrid.hidden = true;
+      if (paginationBar) {
+        paginationBar.innerHTML = "";
+        paginationBar.hidden = true;
+      }
       showSmartEmptyState();
       return;
     }
 
     emptyState.hidden = true;
-    offersGrid.hidden = false;
 
-    offersGrid.innerHTML = offers.map((offer) => createOfferCardHtml(offer)).join("");
+    const total = currentFilteredOffers.length;
+    const totalPages = Math.ceil(total / OFFERS_PER_PAGE);
+    currentPage = Math.min(Math.max(1, currentPage), totalPages);
+
+    const startIdx = (currentPage - 1) * OFFERS_PER_PAGE;
+    const endIdx = Math.min(startIdx + OFFERS_PER_PAGE, total);
+    const pageSlice = currentFilteredOffers.slice(startIdx, endIdx);
+
+    offersGrid.hidden = false;
+    offersGrid.innerHTML = pageSlice.map((offer) => createOfferCardHtml(offer)).join("");
+
+    renderPagination(total, totalPages, startIdx + 1, endIdx);
+  }
+
+  function renderPagination(total, totalPages, startItem, endItem) {
+    if (!paginationBar || total <= OFFERS_PER_PAGE || totalPages <= 1) {
+      if (paginationBar) {
+        paginationBar.innerHTML = "";
+        paginationBar.hidden = true;
+      }
+      return;
+    }
+
+    const statusText = t("paginationStatus")
+      .replace("{start}", String(startItem))
+      .replace("{end}", String(endItem))
+      .replace("{total}", String(total))
+      .replace("{page}", String(currentPage))
+      .replace("{pages}", String(totalPages));
+
+    const tokens = getPaginationTokens(currentPage, totalPages);
+    const pageButtonsHtml = tokens
+      .map((token) => {
+        if (token === "...") {
+          return `<span class="page-ellipsis" aria-hidden="true">...</span>`;
+        }
+        const isActive = token === currentPage;
+        return `<button type="button" class="page-btn ${isActive ? "is-active" : ""}" data-page="${token}" ${isActive ? 'aria-current="page"' : ""}>[${token}]</button>`;
+      })
+      .join("");
+
+    paginationBar.innerHTML = `
+      <div class="pagination-info">${escapeHtml(statusText)}</div>
+      <div class="pagination-controls">
+        <button
+          type="button"
+          class="page-btn page-btn-nav"
+          data-page="${currentPage - 1}"
+          ${currentPage === 1 ? "disabled" : ""}
+        >
+          ${escapeHtml(t("paginationPrev"))}
+        </button>
+        ${pageButtonsHtml}
+        <button
+          type="button"
+          class="page-btn page-btn-nav"
+          data-page="${currentPage + 1}"
+          ${currentPage === totalPages ? "disabled" : ""}
+        >
+          ${escapeHtml(t("paginationNext"))}
+        </button>
+      </div>
+    `;
+    paginationBar.hidden = false;
   }
 
   function createOfferCardHtml(offer) {
@@ -1160,7 +1308,13 @@ document.addEventListener("DOMContentLoaded", () => {
     emptySearchQueryInput.value = summaryParts.join(" | ");
   }
 
+  function triggerFilterChange() {
+    clearTimeout(searchDebounceTimer);
+    applyFilters({ withLoading: true, resetPage: true });
+  }
+
   function resetAllFilters() {
+    clearTimeout(searchDebounceTimer);
     searchInput.value = "";
     if (regionSelect) {
       regionSelect.value = "";
@@ -1171,7 +1325,7 @@ document.addEventListener("DOMContentLoaded", () => {
     durationSelect.value = "";
     conventionCheckbox.checked = false;
     syncRegionChipsVisual();
-    applyFilters();
+    applyFilters({ withLoading: true, resetPage: true });
   }
 
   // Écouteurs Région (menu déroulant + boutons rapides synchronisés)
@@ -1179,7 +1333,7 @@ document.addEventListener("DOMContentLoaded", () => {
     regionSelect.addEventListener("change", () => {
       syncRegionChipsVisual();
       populateCountrySelect();
-      applyFilters();
+      triggerFilterChange();
     });
   }
 
@@ -1191,18 +1345,40 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       syncRegionChipsVisual();
       populateCountrySelect();
-      applyFilters();
+      triggerFilterChange();
     });
   });
 
   // Écouteurs sur les autres filtres
-  searchInput.addEventListener("input", applyFilters);
-  countrySelect.addEventListener("change", applyFilters);
-  domainSelect.addEventListener("change", applyFilters);
-  durationSelect.addEventListener("change", applyFilters);
-  conventionCheckbox.addEventListener("change", applyFilters);
+  searchInput.addEventListener("input", () => {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+      applyFilters({ withLoading: true, resetPage: true });
+    }, SEARCH_DEBOUNCE_MS);
+  });
+  countrySelect.addEventListener("change", triggerFilterChange);
+  domainSelect.addEventListener("change", triggerFilterChange);
+  durationSelect.addEventListener("change", triggerFilterChange);
+  conventionCheckbox.addEventListener("change", triggerFilterChange);
   resetFiltersBtn.addEventListener("click", resetAllFilters);
   emptyResetBtn.addEventListener("click", resetAllFilters);
+
+  // Navigation de pagination rétro (18 offres/page + scroll doux en haut d'offres_stages.db)
+  if (paginationBar) {
+    paginationBar.addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-page]");
+      if (!btn || btn.disabled) return;
+      const nextPage = Number(btn.dataset.page);
+      if (!Number.isFinite(nextPage) || nextPage === currentPage) return;
+
+      currentPage = nextPage;
+      renderCurrentPage();
+
+      if (offersSection) {
+        offersSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  }
 
   // =========================================================================
   // 7. TRACKING DES CLICS SUR LES OFFRES (Console + GA4 + Clarity)

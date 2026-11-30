@@ -254,8 +254,30 @@
           </div>
 
           <div class="window-body">
+            <!-- Micro-état de chargement Rétro OS lors du changement de filtre (~400 ms) -->
+            <div id="filterLoadingState" class="filter-loading" role="status" aria-live="polite" hidden>
+              <div class="filter-loading-box">
+                <div class="filter-loading-header">
+                  <span class="filter-loading-icon" aria-hidden="true">⏳</span>
+                  <span id="filterLoadingText" data-i18n="filterUpdating">Actualisation de offres_stages.db...</span>
+                </div>
+                <div class="retro-progress-track" aria-hidden="true">
+                  <div class="retro-progress-bar"></div>
+                </div>
+              </div>
+            </div>
+
             <!-- Grille injectée dynamiquement par script.js -->
             <div id="offersGrid" class="offers-grid" aria-live="polite"></div>
+
+            <!-- Barre de pagination Rétro OS (18 offres par page) -->
+            <nav
+              id="paginationBar"
+              class="pagination-bar"
+              aria-label="Pagination des offres"
+              data-i18n-aria="paginationAria"
+              hidden
+            ></nav>
 
             <!-- État "0 résultat" intelligent avec capture d'e-mail intégrée -->
             <div id="emptyState" class="empty-state" hidden>
