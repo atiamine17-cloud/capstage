@@ -45,10 +45,10 @@ HEADERS = {
     "Accept": "application/json",
 }
 
-# Configuration Adzuna (API gratuite PME / Startups)
-ADZUNA_COUNTRIES: tuple[str, ...] = ("us", "gb", "ca", "de", "nl", "sg", "au", "za", "in")
-ADZUNA_RESULTS_PER_PAGE = 20
-ADZUNA_SLEEP_SEC = 0.5
+# Configuration Adzuna (API gratuite PME / Startups — max 25 appels/mois & 5 appels/min)
+ADZUNA_COUNTRIES: list[str] = ["gb", "us", "de"]
+ADZUNA_RESULTS_PER_PAGE = 50
+ADZUNA_SLEEP_SEC = 13
 
 ADZUNA_INTERN_TITLE_RE = re.compile(
     r"\b(intern|interns|internship|internships|stage|stagiaire)\b",
@@ -1378,28 +1378,64 @@ def fetch_smartrecruiters(company: dict[str, str]) -> list[tuple[dict[str, Any],
     return enriched
 
 
-def fetch_adzuna_all() -> list[tuple[dict[str, Any], float]]:
+def is_adzuna_offer(offer: dict[str, Any]) -> bool:
+    """Identifie une offre provenant d'Adzuna via son marqueur source, son URL ou son ID."""
+    source = str(offer.get("source") or "").strip().lower()
+    url = str(offer.get("url") or "").lower()
+    offer_id = str(offer.get("id") or "").lower()
+    return source == "adzuna" or "adzuna" in url or offer_id.startswith("adz-")
+
+
+def should_refresh_adzuna(now_utc: datetime | None = None) -> tuple[bool, str]:
+    """
+    N'autorise l'appel à l'API Adzuna que le lundi (weekday=0), le jeudi (weekday=3),
+    ou lorsque FORCE_ADZUNA=1 est défini.
+    """
+    if os.environ.get("FORCE_ADZUNA", "").strip() == "1":
+        return True, "FORCE_ADZUNA=1"
+
+    weekday = (now_utc or datetime.now(timezone.utc)).weekday()
+    if weekday == 0:
+        return True, "lundi (UTC)"
+    if weekday == 3:
+        return True, "jeudi (UTC)"
+    return False, f"hors créneau lundi/jeudi (weekday={weekday})"
+
+
+def fetch_adzuna_all() -> tuple[list[tuple[dict[str, Any], float]], bool]:
     """
     Interroge l'API publique gratuite Adzuna pour récupérer des offres de stages
     dans des PME et startups internationales sur les pays configurés.
     Ignore proprement la collecte si ADZUNA_APP_ID / ADZUNA_APP_KEY sont absentes.
+    Retourne (offres_avec_ts, had_error).
     """
     app_id = os.environ.get("ADZUNA_APP_ID", "").strip()
     app_key = os.environ.get("ADZUNA_APP_KEY", "").strip()
 
-    if not app_id or not app_key:
-        print("[Adzuna] Variables ADZUNA_APP_ID / ADZUNA_APP_KEY absentes — collecte Adzuna ignorée.")
-        return []
+    missing_vars = [
+        name
+        for name, val in (("ADZUNA_APP_ID", app_id), ("ADZUNA_APP_KEY", app_key))
+        if not val
+    ]
+    if missing_vars:
+        print(
+            f"[Adzuna] Variable(s) manquante(s) ({', '.join(missing_vars)}) — collecte Adzuna ignorée."
+        )
+        return [], True
 
-    print(f"\n[Adzuna] Collecte PME/Startups sur {len(ADZUNA_COUNTRIES)} pays...")
+    print(
+        f"\n[Adzuna] Clés détectées (APP_ID={len(app_id)} car., APP_KEY={len(app_key)} car.) "
+        f"— collecte PME/Startups sur {len(ADZUNA_COUNTRIES)} pays..."
+    )
     results: list[tuple[dict[str, Any], float]] = []
+    had_error = False
 
     for idx, cc in enumerate(ADZUNA_COUNTRIES):
         endpoint = f"https://api.adzuna.com/v1/api/jobs/{cc}/search/1"
         params = {
             "app_id": app_id,
             "app_key": app_key,
-            "what": "internship",
+            "title_only": "internship",
             "results_per_page": ADZUNA_RESULTS_PER_PAGE,
             "sort_by": "date",
             "content-type": "application/json",
@@ -1444,6 +1480,7 @@ def fetch_adzuna_all() -> list[tuple[dict[str, Any], float]]:
 
                 offer = {
                     "id": f"adz-{cc}-{job_id}",
+                    "source": "adzuna",
                     "titre": title,
                     "entreprise": company_name,
                     "ville": ville,
@@ -1463,19 +1500,28 @@ def fetch_adzuna_all() -> list[tuple[dict[str, Any], float]]:
                 results.append((offer, sort_ts))
                 country_count += 1
 
-            print(f"  [OK] Adzuna ({cc.upper()})       -> {country_count} stage(s) retenu(s)")
+            print(f"  [Adzuna] {cc} -> HTTP {resp.status_code} ({country_count} offres)")
         except requests.HTTPError as exc:
+            had_error = True
             status = exc.response.status_code if exc.response is not None else "?"
-            print(f"  [WARN] Adzuna ({cc.upper()}) indisponible (HTTP {status})")
+            quota_tag = " [QUOTA / RATE LIMIT]" if status == 429 else ""
+            body = ""
+            if exc.response is not None and exc.response.text:
+                body = re.sub(r"\s+", " ", exc.response.text).strip()[:250]
+            print(f"  [Adzuna] {cc} -> HTTP {status}{quota_tag} (0 offres) — détail : {body or 'aucun détail'}")
         except requests.RequestException as exc:
-            print(f"  [WARN] Adzuna ({cc.upper()}) erreur réseau : {exc}")
+            had_error = True
+            err_msg = str(exc).replace(app_id, "***").replace(app_key, "***")
+            print(f"  [Adzuna] {cc} -> ERREUR RÉSEAU — {type(exc).__name__}: {err_msg}")
         except Exception as exc:  # noqa: BLE001
-            print(f"  [WARN] Adzuna ({cc.upper()}) erreur inattendue : {exc}")
+            had_error = True
+            err_msg = str(exc).replace(app_id, "***").replace(app_key, "***")
+            print(f"  [Adzuna] {cc} -> ERREUR — {type(exc).__name__}: {err_msg}")
 
         if idx < len(ADZUNA_COUNTRIES) - 1:
             time.sleep(ADZUNA_SLEEP_SEC)
 
-    return results
+    return results, had_error
 
 
 # =============================================================================
@@ -1532,8 +1578,12 @@ def cap_company_offers(
 def load_json_list(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
-    with path.open("r", encoding="utf-8") as f:
-        data = json.load(f)
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"[WARN] Impossible de lire {path.name} ({exc}) — fichier ignoré.")
+        return []
     return data if isinstance(data, list) else []
 
 
@@ -1546,10 +1596,32 @@ def normalize_offer_signature(offer: dict[str, Any]) -> tuple[str, str, str]:
 
 
 def main() -> int:
+    if "--adzuna-only" in sys.argv:
+        print("[CapStage] Mode test --adzuna-only (sans modification de offres.json)")
+        adzuna_with_ts, _ = fetch_adzuna_all()
+        print(f"\n[Adzuna] Total final retenu : {len(adzuna_with_ts)} offre(s)")
+        for offer, _ in adzuna_with_ts[:5]:
+            print(
+                f"  - [{offer['pays']}] {offer['titre']} @ {offer['entreprise']} "
+                f"({offer['domaine']} | {offer['datePublication']})"
+            )
+        return 0
+
+    existing_offers = load_json_list(OUTPUT_OFFERS_PATH)
+    cached_adzuna_offers: list[dict[str, Any]] = []
+    for old_offer in existing_offers:
+        if isinstance(old_offer, dict) and is_adzuna_offer(old_offer):
+            copied = dict(old_offer)
+            copied["source"] = "adzuna"
+            cached_adzuna_offers.append(copied)
+
     companies = load_json_list(COMPANIES_PATH)
     manual_offers = load_json_list(MANUAL_OFFERS_PATH)
 
-    print(f"[CapStage] {len(companies)} entreprises configurées | {len(manual_offers)} offre(s) manuelle(s)")
+    print(
+        f"[CapStage] {len(companies)} entreprises configurées | {len(manual_offers)} offre(s) manuelle(s) "
+        f"| {len(cached_adzuna_offers)} offre(s) Adzuna en cache"
+    )
 
     scraped_with_ts: list[tuple[dict[str, Any], float]] = []
     success_boards = 0
@@ -1588,8 +1660,27 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001
             print(f"  [WARN] {name:<18} ({ats}:{slug}) erreur inattendue : {exc}")
 
-    # Collecte complémentaire via Adzuna (si clés configurées)
-    adzuna_with_ts = fetch_adzuna_all()
+    # Collecte complémentaire Adzuna (lundi/jeudi ou FORCE_ADZUNA=1), sinon conservation du cache
+    refresh_adzuna, adzuna_reason = should_refresh_adzuna()
+    adzuna_with_ts: list[tuple[dict[str, Any], float]] = []
+    use_cached_adzuna = False
+
+    if refresh_adzuna:
+        print(f"\n[Adzuna] Rafraîchissement activé ({adzuna_reason}).")
+        adzuna_with_ts, adzuna_had_error = fetch_adzuna_all()
+        if adzuna_had_error or len(adzuna_with_ts) == 0:
+            use_cached_adzuna = True
+            if cached_adzuna_offers:
+                print(
+                    f"[Adzuna] Erreur API ou 0 offre reçue — réinjection de "
+                    f"{len(cached_adzuna_offers)} ancienne(s) offre(s) Adzuna conservée(s)."
+                )
+    else:
+        use_cached_adzuna = True
+        print(
+            f"\n[Adzuna] Pas d'appel API ({adzuna_reason}) — "
+            f"conservation de {len(cached_adzuna_offers)} offre(s) Adzuna existante(s)."
+        )
 
     # Tri des offres ATS et Adzuna séparément puis déduplication avec priorité :
     # Manuelles > ATS directs > Adzuna, puis tri chronologique global des offres automatiques.
@@ -1598,6 +1689,7 @@ def main() -> int:
 
     merged_manual: list[dict[str, Any]] = []
     merged_auto_with_ts: list[tuple[dict[str, Any], float]] = []
+    merged_cached_adzuna: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     seen_urls: set[str] = set()
     seen_signatures: set[tuple[str, str, str]] = set()
@@ -1642,7 +1734,18 @@ def main() -> int:
             adzuna_kept_count += 1
 
     merged_auto_with_ts.sort(key=lambda item: item[1], reverse=True)
-    merged_offers = [*merged_manual, *(offer for offer, _ in merged_auto_with_ts)]
+
+    if use_cached_adzuna:
+        for cached_offer in cached_adzuna_offers:
+            if register_offer(cached_offer):
+                merged_cached_adzuna.append(cached_offer)
+                adzuna_kept_count += 1
+
+    merged_offers = [
+        *merged_manual,
+        *(offer for offer, _ in merged_auto_with_ts),
+        *merged_cached_adzuna,
+    ]
 
     domain_counts = Counter(offer.get("domaine", "Autre") for offer in merged_offers)
     region_counts = Counter(offer.get("region", "Europe") for offer in merged_offers)
