@@ -1,4 +1,4 @@
-/* ==========================================================================
+          /* ==========================================================================
    CapStage.OS — Direction Artistique Rétro OS / Windows 95 & Y2K Webcore
    Brutaliste, nostalgique et ultra-lisible (Mobile-First)
    ========================================================================== */
@@ -858,6 +858,18 @@ html[data-lang="en"] .offer-card::before {
   font-weight: 700;
 }
 
+/* Alignement des drapeaux SVG (flag-icons) compatible Windows */
+.fi {
+  vertical-align: middle;
+  margin-right: 6px;
+  border: 1px solid #000;
+  flex-shrink: 0;
+}
+
+.detail-chip .fi {
+  margin-right: 2px;
+}
+
 /* Badges visuels rétro (Convention FR OK, Visa facilité, Télétravail partiel) */
 .offer-badges {
   display: flex;
@@ -1353,7 +1365,7 @@ html[data-lang="en"] .offer-card::before {
 
 @media (min-width: 1040px) {
   .filters-grid {
-    grid-template-columns: 1.65fr 1fr 1.05fr 1.15fr 0.9fr;
+    grid-template-columns: 2fr 1.1fr 1.2fr 1fr;
   }
 
   .filter-search {

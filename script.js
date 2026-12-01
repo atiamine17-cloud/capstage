@@ -14,12 +14,13 @@
 document.addEventListener("DOMContentLoaded", () => {
   // --- Références DOM ---
   const searchInput = document.getElementById("searchInput");
-  const regionSelect = document.getElementById("regionSelect");
   const regionChips = document.querySelectorAll(".region-chip[data-region]");
+  const regionChipEurope = document.getElementById("regionChipEurope");
   const countrySelect = document.getElementById("countrySelect");
   const domainSelect = document.getElementById("domainSelect");
   const durationSelect = document.getElementById("durationSelect");
   const conventionCheckbox = document.getElementById("conventionCheckbox");
+  const conventionLabelText = document.getElementById("conventionLabelText");
 
   const resultsCount = document.getElementById("resultsCount");
   const resetFiltersBtn = document.getElementById("resetFiltersBtn");
@@ -53,6 +54,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Stockage en mémoire
   let allOffers = [];
+  let selectedRegion = "";
   let currentFilteredOffers = [];
   let currentPage = 1;
   let searchDebounceTimer = null;
@@ -92,14 +94,14 @@ document.addEventListener("DOMContentLoaded", () => {
       regionChipAll: "[Toutes]",
       regionChipAsia: "[🌏 Asie]",
       regionChipAfrica: "[🌍 Afrique]",
-      regionChipEurope: "[🇪🇺 Europe]",
+      regionChipEurope: "Europe",
       regionChipNA: "[🌎 Amérique du Nord]",
       regionChipME: "[🕌 Moyen-Orient]",
+      regionChipLatAm: "[🌎 Amérique Latine]",
+      regionChipOceania: "[🌏 Océanie]",
 
       filterSearchLabel: "Recherche mot-clé",
       filterSearchPlaceholder: "Poste, entreprise, ville (ex. Tokyo, Casablanca...)",
-      filterRegionLabel: "Région",
-      filterRegionAll: "Toutes les régions",
       filterCountryLabel: "Pays cible",
       filterCountryAll: "Tous les pays",
       filterDomainLabel: "Domaine",
@@ -108,7 +110,7 @@ document.addEventListener("DOMContentLoaded", () => {
       filterDurationAll: "Toutes les durées",
       filterDurationShort: "2–3 mois",
       filterDurationLong: "4–6 mois",
-      filterConventionLabel: "🇫🇷 Convention de stage française acceptée uniquement",
+      filterConventionLabel: "Convention de stage française acceptée uniquement",
       resultsLoading: "Chargement des offres...",
       resultsError: "Erreur de chargement",
       resetFilters: "[Réinitialiser]",
@@ -147,9 +149,9 @@ document.addEventListener("DOMContentLoaded", () => {
       why2Title: "Pensé pour les conventions FR",
       why2Text:
         "Chaque offre précise si la convention de stage française tripartite est acceptée ou si des démarches visa simplifiées (VIE, J-1, EIC...) existent.",
-      why3Title: "Mis à jour chaque semaine",
+      why3Title: "Mis à jour tous les matins",
       why3Text:
-        "Plus besoin d'éplucher 15 jobboards locaux en anglais ou en espagnol : les meilleures offres ouvertes aux internationaux sont réunies ici.",
+        "Plus besoin d'éplucher des dizaines de jobboards locaux à travers le monde : le robot récupère chaque matin de nouvelles offres ouvertes aux internationaux en Europe, Amérique du Nord, Asie, Afrique et ailleurs.",
 
       newsWinTitle: "📧 new_offers_alert.msg",
       newsTag: "ALERTE STAGES GRATUITE",
@@ -219,14 +221,14 @@ document.addEventListener("DOMContentLoaded", () => {
       regionChipAll: "[All]",
       regionChipAsia: "[🌏 Asia]",
       regionChipAfrica: "[🌍 Africa]",
-      regionChipEurope: "[🇪🇺 Europe]",
+      regionChipEurope: "Europe",
       regionChipNA: "[🌎 North America]",
       regionChipME: "[🕌 Middle East]",
+      regionChipLatAm: "[🌎 Latin America]",
+      regionChipOceania: "[🌏 Oceania]",
 
       filterSearchLabel: "Keyword search",
       filterSearchPlaceholder: "Role, company, city (e.g. Tokyo, Casablanca...)",
-      filterRegionLabel: "Region",
-      filterRegionAll: "All regions",
       filterCountryLabel: "Target country",
       filterCountryAll: "All countries",
       filterDomainLabel: "Field",
@@ -235,7 +237,7 @@ document.addEventListener("DOMContentLoaded", () => {
       filterDurationAll: "All durations",
       filterDurationShort: "2–3 months",
       filterDurationLong: "4–6 months",
-      filterConventionLabel: "🇫🇷 French internship agreement accepted only",
+      filterConventionLabel: "French internship agreement accepted only",
       resultsLoading: "Loading offers...",
       resultsError: "Loading error",
       resetFilters: "[Reset filters]",
@@ -274,9 +276,9 @@ document.addEventListener("DOMContentLoaded", () => {
       why2Title: "Built for French agreements",
       why2Text:
         "Every listing highlights whether a French tripartite internship agreement is accepted and flags streamlined visa tracks (J-1, IEC, VIE...).",
-      why3Title: "Curated every week",
+      why3Title: "Updated every morning",
       why3Text:
-        "No more digging through 15 local job boards in different languages: the best internships open to international students are gathered right here.",
+        "No more digging through dozens of local job boards worldwide: the scraper pulls fresh international internships every morning across Europe, North America, Asia, Africa, and more.",
 
       newsWinTitle: "📧 new_offers_alert.msg",
       newsTag: "FREE INTERNSHIP ALERTS",
@@ -332,16 +334,6 @@ document.addEventListener("DOMContentLoaded", () => {
     "Moyen-Orient": "Middle East",
     "Amérique Latine": "Latin America",
     Océanie: "Oceania",
-  };
-
-  const REGION_ICONS = {
-    Asie: "🌏",
-    Afrique: "🌍",
-    Europe: "🇪🇺",
-    "Amérique du Nord": "🌎",
-    "Moyen-Orient": "🕌",
-    "Amérique Latine": "🌎",
-    Océanie: "🌏",
   };
 
   // Correspondance Pays (clé technique FR -> affichage EN)
@@ -491,41 +483,104 @@ document.addEventListener("DOMContentLoaded", () => {
     "Nouvelle-Zélande": "Océanie",
   };
 
-  // Drapeaux associés aux pays (enrichi automatiquement depuis offres.json)
-  const COUNTRY_FLAGS = {
-    Chine: "🇨🇳",
-    Japon: "🇯🇵",
-    "Corée du Sud": "🇰🇷",
-    Vietnam: "🇻🇳",
-    Thaïlande: "🇹🇭",
-    Singapour: "🇸🇬",
-    Taïwan: "🇹🇼",
-    "Hong Kong": "🇭🇰",
-    Indonésie: "🇮🇩",
-    Malaisie: "🇲🇾",
-    Philippines: "🇵🇭",
-    Inde: "🇮🇳",
-    "Émirats arabes unis": "🇦🇪",
-    Maroc: "🇲🇦",
-    "Afrique du Sud": "🇿🇦",
-    Sénégal: "🇸🇳",
-    "Côte d'Ivoire": "🇨🇮",
-    Kenya: "🇰🇪",
-    Nigeria: "🇳🇬",
-    Égypte: "🇪🇬",
-    Tunisie: "🇹🇳",
-    Ghana: "🇬🇭",
-    Rwanda: "🇷🇼",
-    "Royaume-Uni": "🇬🇧",
-    Espagne: "🇪🇸",
-    Allemagne: "🇩🇪",
-    "Pays-Bas": "🇳🇱",
-    Irlande: "🇮🇪",
-    Suisse: "🇨🇭",
-    "États-Unis": "🇺🇸",
-    Canada: "🇨🇦",
-    Australie: "🇦🇺",
+  // Codes ISO 3166-1 alpha-2 associés aux pays (pour les drapeaux SVG flag-icons)
+  const COUNTRY_ISO_MAP = {
+    Chine: "cn",
+    Japon: "jp",
+    "Corée du Sud": "kr",
+    Vietnam: "vn",
+    Thaïlande: "th",
+    Singapour: "sg",
+    Taïwan: "tw",
+    "Hong Kong": "hk",
+    Indonésie: "id",
+    Malaisie: "my",
+    Philippines: "ph",
+    Inde: "in",
+    Cambodge: "kh",
+    "Sri Lanka": "lk",
+    "Émirats arabes unis": "ae",
+    "Arabie saoudite": "sa",
+    Qatar: "qa",
+    Maroc: "ma",
+    "Afrique du Sud": "za",
+    Sénégal: "sn",
+    "Côte d'Ivoire": "ci",
+    Kenya: "ke",
+    Nigeria: "ng",
+    Égypte: "eg",
+    Tunisie: "tn",
+    Ghana: "gh",
+    Rwanda: "rw",
+    Maurice: "mu",
+    Ouganda: "ug",
+    Tanzanie: "tz",
+    Cameroun: "cm",
+    Algérie: "dz",
+    Bénin: "bj",
+    Togo: "tg",
+    Mali: "ml",
+    "Burkina Faso": "bf",
+    Éthiopie: "et",
+    France: "fr",
+    "Royaume-Uni": "gb",
+    Espagne: "es",
+    Allemagne: "de",
+    "Pays-Bas": "nl",
+    Irlande: "ie",
+    Suisse: "ch",
+    Belgique: "be",
+    Italie: "it",
+    Portugal: "pt",
+    Suède: "se",
+    Danemark: "dk",
+    Pologne: "pl",
+    Luxembourg: "lu",
+    Autriche: "at",
+    Finlande: "fi",
+    Norvège: "no",
+    "République tchèque": "cz",
+    Roumanie: "ro",
+    Hongrie: "hu",
+    Grèce: "gr",
+    Bulgarie: "bg",
+    "États-Unis": "us",
+    Canada: "ca",
+    Mexique: "mx",
+    Brésil: "br",
+    Argentine: "ar",
+    Colombie: "co",
+    Chili: "cl",
+    Australie: "au",
+    "Nouvelle-Zélande": "nz",
   };
+
+  /**
+   * Convertit un emoji drapeau régional (ex. "🇵🇪") en code ISO-2 ("pe") en secours
+   */
+  function emojiFlagToIsoCode(emoji) {
+    const chars = Array.from(String(emoji || "").trim());
+    if (chars.length !== 2) return "";
+    const codes = chars.map((ch) => ch.codePointAt(0) || 0);
+    if (codes.some((cp) => cp < 0x1f1e6 || cp > 0x1f1ff)) return "";
+    return codes.map((cp) => String.fromCharCode(cp - 0x1f1e6 + 97)).join("");
+  }
+
+  /**
+   * Génère le drapeau SVG via flag-icons (fi fi-xx) compatible Windows
+   */
+  function getFlagHtml(countryCode) {
+    const code = String(countryCode || "").trim().toLowerCase();
+    if (!/^[a-z]{2}$/.test(code)) {
+      return '<span aria-hidden="true">🌍</span>';
+    }
+    return `<span class="fi fi-${code}" aria-hidden="true"></span>`;
+  }
+
+  function getOfferFlagHtml(offer) {
+    const code = COUNTRY_ISO_MAP[offer.pays] || emojiFlagToIsoCode(offer.drapeau);
+    return getFlagHtml(code);
+  }
 
   // Correspondance Villes francisées -> Anglais
   const CITY_EN_MAP = {
@@ -579,16 +634,6 @@ document.addEventListener("DOMContentLoaded", () => {
     Finance: "Finance",
     Autre: "Other",
   };
-
-  const REGION_ORDER = [
-    "Asie",
-    "Afrique",
-    "Europe",
-    "Amérique du Nord",
-    "Moyen-Orient",
-    "Amérique Latine",
-    "Océanie",
-  ];
 
   function getInitialLanguage() {
     try {
@@ -717,80 +762,40 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /**
-   * Met à jour le filtre Région (#regionSelect + boutons rapides .region-chip) :
-   * masque automatiquement toute région ayant 0 offre dans allOffers une fois les données chargées,
-   * et traduit les intitulés selon la langue active.
+   * Met à jour les boutons rapides .region-chip :
+   * masque automatiquement tout continent ayant 0 offre dans allOffers.
    */
   function populateRegionFilter() {
-    if (!regionSelect) return;
-
-    const previousRegion = regionSelect.value;
-
-    if (!isLoaded) {
-      Array.from(regionSelect.options).forEach((opt) => {
-        if (!opt.value) {
-          opt.textContent = t("filterRegionAll");
-        } else {
-          const icon = REGION_ICONS[opt.value] || "🌍";
-          opt.textContent = `${icon} ${formatRegion(opt.value)}`;
-        }
-      });
-      regionSelect.value = previousRegion;
-      return;
-    }
+    if (!isLoaded) return;
 
     const activeRegions = new Set(
       allOffers.map((offer) => getOfferRegion(offer)).filter(Boolean)
     );
 
-    // Masque les boutons rapides de continent qui n'ont aucune offre globale dans offres.json
     regionChips.forEach((chip) => {
       const reg = chip.dataset.region || "";
       chip.hidden = reg !== "" && !activeRegions.has(reg);
     });
 
-    // Construit la liste ordonnée des régions ayant au moins 1 offre
-    const orderedActiveRegions = [
-      ...REGION_ORDER.filter((reg) => activeRegions.has(reg)),
-      ...Array.from(activeRegions).filter((reg) => !REGION_ORDER.includes(reg)),
-    ];
-
-    regionSelect.innerHTML = "";
-    const defaultOpt = document.createElement("option");
-    defaultOpt.value = "";
-    defaultOpt.textContent = t("filterRegionAll");
-    regionSelect.appendChild(defaultOpt);
-
-    orderedActiveRegions.forEach((regKey) => {
-      const opt = document.createElement("option");
-      opt.value = regKey;
-      const icon = REGION_ICONS[regKey] || "🌍";
-      opt.textContent = `${icon} ${formatRegion(regKey)}`;
-      regionSelect.appendChild(opt);
-    });
-
-    if (previousRegion && activeRegions.has(previousRegion)) {
-      regionSelect.value = previousRegion;
-    } else {
-      regionSelect.value = "";
+    if (selectedRegion && !activeRegions.has(selectedRegion)) {
+      selectedRegion = "";
     }
   }
 
   function syncRegionChipsVisual() {
-    const activeRegion = regionSelect ? regionSelect.value : "";
     regionChips.forEach((chip) => {
-      chip.classList.toggle("is-active", chip.dataset.region === activeRegion);
+      chip.classList.toggle("is-active", (chip.dataset.region || "") === selectedRegion);
     });
   }
 
   /**
    * Reconstruit #countrySelect strictement à partir des pays ayant au moins 1 offre dans allOffers
-   * (filtrés uniquement par la Région si une région est active — jamais par Domaine, Durée, Mot-clé
+   * (filtrés uniquement par le continent actif — jamais par Domaine, Durée, Mot-clé
    * ou Convention FR afin de préserver le déclenchement de l'état "0 résultat").
    */
   function populateCountrySelect() {
     const previousCountry = countrySelect.value;
-    const activeRegion = regionSelect ? regionSelect.value : "";
+    const activeRegion = selectedRegion;
 
     const countriesSet = new Set();
     allOffers.forEach((offer) => {
@@ -812,8 +817,7 @@ document.addEventListener("DOMContentLoaded", () => {
     sortedCountries.forEach((countryKey) => {
       const opt = document.createElement("option");
       opt.value = countryKey;
-      const flag = COUNTRY_FLAGS[countryKey] || "🌍";
-      opt.textContent = `${flag} ${formatCountry(countryKey)}`;
+      opt.textContent = formatCountry(countryKey);
       countrySelect.appendChild(opt);
     });
 
@@ -880,6 +884,13 @@ document.addEventListener("DOMContentLoaded", () => {
         el.setAttribute("aria-label", t(key));
       }
     });
+
+    if (regionChipEurope) {
+      regionChipEurope.innerHTML = `[${getFlagHtml("eu")}${escapeHtml(t("regionChipEurope"))}]`;
+    }
+    if (conventionLabelText) {
+      conventionLabelText.innerHTML = `${getFlagHtml("fr")}${escapeHtml(t("filterConventionLabel"))}`;
+    }
 
     populateRegionFilter();
     populateCountrySelect();
@@ -971,9 +982,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     offers.forEach((offer) => {
       if (offer.pays) {
-        if (offer.drapeau && !COUNTRY_FLAGS[offer.pays]) {
-          COUNTRY_FLAGS[offer.pays] = offer.drapeau;
-        }
         if (offer.region && !COUNTRY_REGIONS[offer.pays]) {
           COUNTRY_REGIONS[offer.pays] = offer.region;
         }
@@ -1001,7 +1009,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function hasActiveFilters() {
     return (
       searchInput.value.trim() !== "" ||
-      (regionSelect && regionSelect.value !== "") ||
+      selectedRegion !== "" ||
       countrySelect.value !== "" ||
       domainSelect.value !== "" ||
       durationSelect.value !== "" ||
@@ -1013,7 +1021,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isLoaded) return;
 
     const query = normalizeText(searchInput.value);
-    const selectedRegion = regionSelect ? regionSelect.value : "";
     const selectedCountry = countrySelect.value;
     const selectedDomain = domainSelect.value;
     const selectedDuration = durationSelect.value;
@@ -1251,8 +1258,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
           <div class="offer-details">
             <span class="detail-chip">
-              <span aria-hidden="true">${escapeHtml(offer.drapeau || "🌍")}</span>
-              ${escapeHtml(displayCity)}, ${escapeHtml(displayCountry)}
+              ${getOfferFlagHtml(offer)}${escapeHtml(displayCity)}, ${escapeHtml(displayCountry)}
             </span>
             <span class="detail-chip">🗓️ ${escapeHtml(displayDuration)}</span>
             ${remunerationHtml}
@@ -1285,8 +1291,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (countrySelect.value) {
       emptyCountryInput.value = formatCountry(countrySelect.value);
-    } else if (regionSelect && regionSelect.value) {
-      emptyCountryInput.value = formatRegion(regionSelect.value);
+    } else if (selectedRegion) {
+      emptyCountryInput.value = formatRegion(selectedRegion);
     } else if (searchInput.value.trim() && !emptyCountryInput.value) {
       emptyCountryInput.value = searchInput.value.trim();
     }
@@ -1298,7 +1304,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const summaryParts = [
       `lang=${currentLang}`,
       searchInput.value.trim() ? `mot-clé="${searchInput.value.trim()}"` : null,
-      regionSelect && regionSelect.value ? `région="${regionSelect.value}"` : null,
+      selectedRegion ? `région="${selectedRegion}"` : null,
       countrySelect.value ? `pays="${countrySelect.value}"` : null,
       domainSelect.value ? `domaine="${domainSelect.value}"` : null,
       durationSelect.value ? `durée="${durationSelect.value}"` : null,
@@ -1316,9 +1322,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function resetAllFilters() {
     clearTimeout(searchDebounceTimer);
     searchInput.value = "";
-    if (regionSelect) {
-      regionSelect.value = "";
-    }
+    selectedRegion = "";
     populateCountrySelect();
     countrySelect.value = "";
     domainSelect.value = "";
@@ -1328,21 +1332,12 @@ document.addEventListener("DOMContentLoaded", () => {
     applyFilters({ withLoading: true, resetPage: true });
   }
 
-  // Écouteurs Région (menu déroulant + boutons rapides synchronisés)
-  if (regionSelect) {
-    regionSelect.addEventListener("change", () => {
-      syncRegionChipsVisual();
-      populateCountrySelect();
-      triggerFilterChange();
-    });
-  }
-
+  // Écouteurs boutons rapides de continent
   regionChips.forEach((chip) => {
     chip.addEventListener("click", () => {
-      const targetRegion = chip.dataset.region || "";
-      if (regionSelect) {
-        regionSelect.value = targetRegion;
-      }
+      const nextRegion = chip.dataset.region || "";
+      if (nextRegion === selectedRegion) return;
+      selectedRegion = nextRegion;
       syncRegionChipsVisual();
       populateCountrySelect();
       triggerFilterChange();
@@ -1430,8 +1425,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (countrySelect.value && !modalCountryInput.value) {
       modalCountryInput.value = formatCountry(countrySelect.value);
-    } else if (regionSelect && regionSelect.value && !modalCountryInput.value) {
-      modalCountryInput.value = formatRegion(regionSelect.value);
+    } else if (selectedRegion && !modalCountryInput.value) {
+      modalCountryInput.value = formatRegion(selectedRegion);
     }
     if (domainSelect.value) {
       modalDomainSelect.value = domainSelect.value;

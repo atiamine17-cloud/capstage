@@ -25,6 +25,7 @@
     rel="stylesheet"
   />
 
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css" />
   <link rel="stylesheet" href="style.css" />
 
   <!-- =====================================================================
@@ -141,9 +142,11 @@
               <button type="button" class="region-chip is-active" data-region="" data-i18n="regionChipAll">[Toutes]</button>
               <button type="button" class="region-chip" data-region="Asie" data-i18n="regionChipAsia">[🌏 Asie]</button>
               <button type="button" class="region-chip" data-region="Afrique" data-i18n="regionChipAfrica">[🌍 Afrique]</button>
-              <button type="button" class="region-chip" data-region="Europe" data-i18n="regionChipEurope">[🇪🇺 Europe]</button>
+              <button type="button" class="region-chip" id="regionChipEurope" data-region="Europe">[<span class="fi fi-eu" aria-hidden="true"></span>Europe]</button>
               <button type="button" class="region-chip" data-region="Amérique du Nord" data-i18n="regionChipNA">[🌎 Amérique du Nord]</button>
               <button type="button" class="region-chip" data-region="Moyen-Orient" data-i18n="regionChipME">[🕌 Moyen-Orient]</button>
+              <button type="button" class="region-chip" data-region="Amérique Latine" data-i18n="regionChipLatAm">[🌎 Amérique Latine]</button>
+              <button type="button" class="region-chip" data-region="Océanie" data-i18n="regionChipOceania">[🌏 Océanie]</button>
             </div>
 
             <!-- Ligne 1 : Recherche par mot-clé + Filtres principaux -->
@@ -164,21 +167,6 @@
                     autocomplete="off"
                   />
                 </div>
-              </div>
-
-              <!-- Région / Continent -->
-              <div class="filter-field">
-                <label for="regionSelect" class="filter-label" data-i18n="filterRegionLabel">Région</label>
-                <select id="regionSelect">
-                  <option value="" data-i18n="filterRegionAll">Toutes les régions</option>
-                  <option value="Asie">🌏 Asie</option>
-                  <option value="Afrique">🌍 Afrique</option>
-                  <option value="Europe">🇪🇺 Europe</option>
-                  <option value="Amérique du Nord">🌎 Amérique du Nord</option>
-                  <option value="Moyen-Orient">🕌 Moyen-Orient</option>
-                  <option value="Amérique Latine">🌎 Amérique Latine</option>
-                  <option value="Océanie">🌏 Océanie</option>
-                </select>
               </div>
 
               <!-- Pays -->
@@ -221,8 +209,8 @@
               <label class="convention-toggle" for="conventionCheckbox">
                 <input type="checkbox" id="conventionCheckbox" />
                 <span class="toggle-box" aria-hidden="true"></span>
-                <span class="toggle-text" data-i18n="filterConventionLabel">
-                  🇫🇷 Convention de stage française acceptée uniquement
+                <span class="toggle-text" id="conventionLabelText">
+                  <span class="fi fi-fr" aria-hidden="true"></span>Convention de stage française acceptée uniquement
                 </span>
               </label>
 
@@ -383,9 +371,9 @@
               </div>
               <div class="why-card">
                 <div class="why-icon" aria-hidden="true">⚡ [03]</div>
-                <h3 data-i18n="why3Title">Mis à jour chaque semaine</h3>
+                <h3 data-i18n="why3Title">Mis à jour tous les matins</h3>
                 <p data-i18n="why3Text">
-                  Plus besoin d'éplucher 15 jobboards locaux en anglais ou en espagnol : les meilleures offres ouvertes aux internationaux sont réunies ici.
+                  Plus besoin d'éplucher des dizaines de jobboards locaux à travers le monde : le robot récupère chaque matin de nouvelles offres ouvertes aux internationaux en Europe, Amérique du Nord, Asie, Afrique et ailleurs.
                 </p>
               </div>
             </div>

@@ -15,8 +15,10 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 import sys
+import time
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -42,6 +44,16 @@ HEADERS = {
     "User-Agent": "CapStageBot/1.0 (+https://github.com; student internship aggregator)",
     "Accept": "application/json",
 }
+
+# Configuration Adzuna (API gratuite PME / Startups)
+ADZUNA_COUNTRIES: tuple[str, ...] = ("us", "gb", "ca", "de", "nl", "sg", "au", "za", "in")
+ADZUNA_RESULTS_PER_PAGE = 20
+ADZUNA_SLEEP_SEC = 0.5
+
+ADZUNA_INTERN_TITLE_RE = re.compile(
+    r"\b(intern|interns|internship|internships|stage|stagiaire)\b",
+    re.IGNORECASE,
+)
 
 # =============================================================================
 # MOTS-CLÉS DE FILTRAGE STAGE (TITRE)
@@ -1366,6 +1378,106 @@ def fetch_smartrecruiters(company: dict[str, str]) -> list[tuple[dict[str, Any],
     return enriched
 
 
+def fetch_adzuna_all() -> list[tuple[dict[str, Any], float]]:
+    """
+    Interroge l'API publique gratuite Adzuna pour récupérer des offres de stages
+    dans des PME et startups internationales sur les pays configurés.
+    Ignore proprement la collecte si ADZUNA_APP_ID / ADZUNA_APP_KEY sont absentes.
+    """
+    app_id = os.environ.get("ADZUNA_APP_ID", "").strip()
+    app_key = os.environ.get("ADZUNA_APP_KEY", "").strip()
+
+    if not app_id or not app_key:
+        print("[Adzuna] Variables ADZUNA_APP_ID / ADZUNA_APP_KEY absentes — collecte Adzuna ignorée.")
+        return []
+
+    print(f"\n[Adzuna] Collecte PME/Startups sur {len(ADZUNA_COUNTRIES)} pays...")
+    results: list[tuple[dict[str, Any], float]] = []
+
+    for idx, cc in enumerate(ADZUNA_COUNTRIES):
+        endpoint = f"https://api.adzuna.com/v1/api/jobs/{cc}/search/1"
+        params = {
+            "app_id": app_id,
+            "app_key": app_key,
+            "what": "internship",
+            "results_per_page": ADZUNA_RESULTS_PER_PAGE,
+            "sort_by": "date",
+            "content-type": "application/json",
+        }
+
+        try:
+            resp = requests.get(endpoint, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT_SEC)
+            resp.raise_for_status()
+            jobs = resp.json().get("results") or []
+
+            country_count = 0
+            for job in jobs:
+                title = strip_html(job.get("title") or "")
+                if (
+                    not title
+                    or not ADZUNA_INTERN_TITLE_RE.search(title)
+                    or INTERN_TITLE_NEGATIVE_RE.search(title)
+                    or SENIOR_FALSE_INTERN_RE.search(title)
+                ):
+                    continue
+
+                company_name = strip_html(((job.get("company") or {}).get("display_name") or "")).strip()
+                redirect_url = str(job.get("redirect_url") or "").strip()
+                job_id = str(job.get("id") or "").strip()
+                if not company_name or not redirect_url or not job_id:
+                    continue
+
+                loc_raw = str((job.get("location") or {}).get("display_name") or "").strip()
+                parsed_loc = parse_foreign_location(loc_raw, iso_country=cc)
+                if not parsed_loc:
+                    continue
+
+                ville, pays, drapeau, region = parsed_loc
+                description = strip_html(job.get("description") or "")
+                cat_label = str((job.get("category") or {}).get("label") or "")
+
+                domaine = classify_domain(title, cat_label, description, company_name)
+                duree_cat, duree = extract_duration(title, description, pays)
+                remuneration = extract_remuneration(description)
+                conv_fr, visa_ok, remote_ok = detect_badges(title, loc_raw, description, pays)
+                date_label, sort_ts = format_publication_date(job.get("created"))
+
+                offer = {
+                    "id": f"adz-{cc}-{job_id}",
+                    "titre": title,
+                    "entreprise": company_name,
+                    "ville": ville,
+                    "pays": pays,
+                    "region": region,
+                    "drapeau": drapeau,
+                    "domaine": domaine,
+                    "dureeCategorie": duree_cat,
+                    "duree": duree,
+                    "remuneration": remuneration,
+                    "conventionFr": conv_fr,
+                    "visaFacilite": visa_ok,
+                    "teletravailPartiel": remote_ok,
+                    "datePublication": date_label,
+                    "url": redirect_url,
+                }
+                results.append((offer, sort_ts))
+                country_count += 1
+
+            print(f"  [OK] Adzuna ({cc.upper()})       -> {country_count} stage(s) retenu(s)")
+        except requests.HTTPError as exc:
+            status = exc.response.status_code if exc.response is not None else "?"
+            print(f"  [WARN] Adzuna ({cc.upper()}) indisponible (HTTP {status})")
+        except requests.RequestException as exc:
+            print(f"  [WARN] Adzuna ({cc.upper()}) erreur réseau : {exc}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"  [WARN] Adzuna ({cc.upper()}) erreur inattendue : {exc}")
+
+        if idx < len(ADZUNA_COUNTRIES) - 1:
+            time.sleep(ADZUNA_SLEEP_SEC)
+
+    return results
+
+
 # =============================================================================
 # SÉLECTION ÉQUILIBRÉE (PRIORITÉ ASIE & AFRIQUE), FUSION & ÉCRITURE JSON
 # =============================================================================
@@ -1425,6 +1537,14 @@ def load_json_list(path: Path) -> list[dict[str, Any]]:
     return data if isinstance(data, list) else []
 
 
+def normalize_offer_signature(offer: dict[str, Any]) -> tuple[str, str, str]:
+    """Signature normalisée (entreprise, titre, pays) pour dédupliquer entre ATS et Adzuna."""
+    company = re.sub(r"\W+", " ", str(offer.get("entreprise") or "").lower()).strip()
+    title = re.sub(r"\W+", " ", str(offer.get("titre") or "").lower()).strip()
+    country = str(offer.get("pays") or "").lower().strip()
+    return (company, title, country)
+
+
 def main() -> int:
     companies = load_json_list(COMPANIES_PATH)
     manual_offers = load_json_list(MANUAL_OFFERS_PATH)
@@ -1468,23 +1588,33 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001
             print(f"  [WARN] {name:<18} ({ats}:{slug}) erreur inattendue : {exc}")
 
-    # Tri global des offres scrapées : les plus récentes d'abord
-    scraped_with_ts.sort(key=lambda item: item[1], reverse=True)
-    scraped_offers = [offer for offer, _ in scraped_with_ts]
+    # Collecte complémentaire via Adzuna (si clés configurées)
+    adzuna_with_ts = fetch_adzuna_all()
 
-    # Fusion : les offres manuelles passent en premier, dédupliquées par URL et ID
-    merged_offers: list[dict[str, Any]] = []
+    # Tri des offres ATS et Adzuna séparément puis déduplication avec priorité :
+    # Manuelles > ATS directs > Adzuna, puis tri chronologique global des offres automatiques.
+    scraped_with_ts.sort(key=lambda item: item[1], reverse=True)
+    adzuna_with_ts.sort(key=lambda item: item[1], reverse=True)
+
+    merged_manual: list[dict[str, Any]] = []
+    merged_auto_with_ts: list[tuple[dict[str, Any], float]] = []
     seen_ids: set[str] = set()
     seen_urls: set[str] = set()
+    seen_signatures: set[tuple[str, str, str]] = set()
+    ats_kept_count = 0
+    adzuna_kept_count = 0
 
-    for offer in [*manual_offers, *scraped_offers]:
+    def register_offer(offer: dict[str, Any]) -> bool:
         offer_id = str(offer.get("id") or "").strip()
         offer_url = str(offer.get("url") or "").strip().rstrip("/").lower()
-
         if not offer_id or not offer_url:
-            continue
+            return False
         if offer_id in seen_ids or offer_url in seen_urls:
-            continue
+            return False
+
+        sig = normalize_offer_signature(offer)
+        if sig in seen_signatures:
+            return False
 
         if offer.get("domaine") == "Supply Chain":
             offer["domaine"] = "Transport & Logistique"
@@ -1494,7 +1624,25 @@ def main() -> int:
 
         seen_ids.add(offer_id)
         seen_urls.add(offer_url)
-        merged_offers.append(offer)
+        seen_signatures.add(sig)
+        return True
+
+    for offer in manual_offers:
+        if register_offer(offer):
+            merged_manual.append(offer)
+
+    for offer, sort_ts in scraped_with_ts:
+        if register_offer(offer):
+            merged_auto_with_ts.append((offer, sort_ts))
+            ats_kept_count += 1
+
+    for offer, sort_ts in adzuna_with_ts:
+        if register_offer(offer):
+            merged_auto_with_ts.append((offer, sort_ts))
+            adzuna_kept_count += 1
+
+    merged_auto_with_ts.sort(key=lambda item: item[1], reverse=True)
+    merged_offers = [*merged_manual, *(offer for offer, _ in merged_auto_with_ts)]
 
     domain_counts = Counter(offer.get("domaine", "Autre") for offer in merged_offers)
     region_counts = Counter(offer.get("region", "Europe") for offer in merged_offers)
@@ -1502,9 +1650,10 @@ def main() -> int:
     print("\n" + "=" * 72)
     print("RÉSUMÉ DE LA COLLECTE CAPSTAGE")
     print("=" * 72)
-    print(f"  • Entreprises scannées avec succès : {success_boards}/{len(companies)}")
-    print(f"  • Offres automatiques retenues     : {len(scraped_offers)}")
-    print(f"  • Offres manuelles fusionnées      : {len(manual_offers)}")
+    print(f"  • Entreprises ATS scannées         : {success_boards}/{len(companies)}")
+    print(f"  • Offres ATS retenues              : {ats_kept_count}")
+    print(f"  • Offres Adzuna retenues           : {adzuna_kept_count}")
+    print(f"  • Offres manuelles fusionnées      : {len(merged_manual)}")
     print(f"  • Total final après déduplication  : {len(merged_offers)}")
     print("-" * 72)
     print("  RÉPARTITION PAR RÉGION :")
