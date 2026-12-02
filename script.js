@@ -933,6 +933,289 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // =========================================================================
+  // 4b. RECHERCHE SÉMANTIQUE BILINGUE (SYNONYMES, CLUSTERS & PERTINENCE)
+  // =========================================================================
+
+  const SEARCH_CLUSTERS = [
+    // Marketing & Com
+    [
+      "marketing",
+      "marketing digital",
+      "digital marketing",
+      "communication",
+      "comm",
+      "social media",
+      "reseaux sociaux",
+      "community manager",
+      "content",
+      "brand",
+      "marque",
+      "growth",
+      "seo",
+      "sea",
+      "acquisition",
+      "pr",
+      "relations publiques",
+      "media",
+      "evenementiel",
+      "events",
+      "crm",
+    ],
+    // Commerce International & Supply Chain
+    [
+      "commerce international",
+      "international business",
+      "supply chain",
+      "logistique",
+      "logistics",
+      "transport",
+      "export",
+      "import",
+      "trade",
+      "achats",
+      "procurement",
+      "purchasing",
+      "operations",
+      "ops",
+      "freight",
+      "shipping",
+      "douane",
+    ],
+    // Business Dev & Vente
+    [
+      "business development",
+      "bizdev",
+      "bd",
+      "sales",
+      "vente",
+      "commercial",
+      "account manager",
+      "account executive",
+      "bdr",
+      "sdr",
+      "partnerships",
+      "partenariats",
+      "client",
+      "customer success",
+      "strategie",
+      "strategy",
+      "consulting",
+      "conseil",
+    ],
+    // Finance & Audit
+    [
+      "finance",
+      "financial",
+      "audit",
+      "comptabilite",
+      "accounting",
+      "controle de gestion",
+      "controlling",
+      "m&a",
+      "investment",
+      "banque",
+      "banking",
+      "vc",
+      "private equity",
+      "risk",
+      "risque",
+      "trading",
+      "analyst",
+      "analyste",
+      "treasury",
+    ],
+    // Tech, Data & Produit
+    [
+      "tech",
+      "informatique",
+      "dev",
+      "developpeur",
+      "developer",
+      "software",
+      "engineer",
+      "ingenieur",
+      "web",
+      "frontend",
+      "backend",
+      "fullstack",
+      "data",
+      "data analyst",
+      "data science",
+      "ia",
+      "ai",
+      "machine learning",
+      "cyber",
+      "cybersecurite",
+      "security",
+      "cloud",
+      "product",
+      "product manager",
+      "pm",
+      "it",
+    ],
+    // Design, Création & Vidéo
+    [
+      "design",
+      "ux",
+      "ui",
+      "graphisme",
+      "graphic",
+      "motion",
+      "video",
+      "montage",
+      "3d",
+      "creative",
+      "creatif",
+      "direction artistique",
+      "art director",
+      "studio",
+      "jeux video",
+      "game",
+      "gaming",
+    ],
+    // RH & Management
+    [
+      "rh",
+      "ressources humaines",
+      "hr",
+      "human resources",
+      "recrutement",
+      "recruitment",
+      "talent",
+      "people",
+      "management",
+      "gestion de projet",
+      "project manager",
+      "pmo",
+    ],
+    // Droit, Géopolitique & Relations Internationales
+    [
+      "droit",
+      "legal",
+      "juridique",
+      "compliance",
+      "conformite",
+      "relations internationales",
+      "international relations",
+      "geopolitique",
+      "public affairs",
+      "affaires publiques",
+      "policy",
+      "ngo",
+      "ong",
+      "esg",
+      "rse",
+      "sustainability",
+      "developpement durable",
+    ],
+  ];
+
+  const WHOLE_WORD_REGEX_CACHE = new Map();
+
+  function escapeRegExp(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  /**
+   * Teste une correspondance sur frontières de mot (non alphanumériques)
+   * afin d'éviter qu'un sigle court (ex. "it", "ai", "pr") ne matche dans un autre mot.
+   */
+  function matchesWholeWord(text, term) {
+    let regex = WHOLE_WORD_REGEX_CACHE.get(term);
+    if (!regex) {
+      regex = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(term)}(?:$|[^a-z0-9])`);
+      WHOLE_WORD_REGEX_CACHE.set(term, regex);
+    }
+    return regex.test(text);
+  }
+
+  function isShortOrAmbiguousTerm(term) {
+    return term.length <= 3 || term === "comm";
+  }
+
+  function matchesSearchTerm(text, term) {
+    if (isShortOrAmbiguousTerm(term)) {
+      return matchesWholeWord(text, term);
+    }
+    return text.includes(term);
+  }
+
+  function startsWordIn(text, prefix) {
+    const regex = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(prefix)}`);
+    return regex.test(text);
+  }
+
+  /**
+   * Retourne tous les mots-clés synonymes des clusters correspondant à la requête normalisée.
+   */
+  function getAssociatedKeywords(query) {
+    if (!query) return [];
+
+    // Passe 1 : correspondance directe (mot-clé exact ou inclus dans une requête multi-mots)
+    let matchedClusters = SEARCH_CLUSTERS.filter((cluster) =>
+      cluster.some((kw) => kw === query || matchesSearchTerm(query, kw))
+    );
+
+    // Passe 2 : secours par préfixe de mot lors de la saisie progressive (min. 3 caractères)
+    if (matchedClusters.length === 0 && query.length >= 3) {
+      matchedClusters = SEARCH_CLUSTERS.filter((cluster) =>
+        cluster.some((kw) => startsWordIn(kw, query))
+      );
+    }
+
+    if (matchedClusters.length === 0) return [];
+
+    const associatedSet = new Set();
+    matchedClusters.forEach((cluster) => {
+      cluster.forEach((kw) => associatedSet.add(kw));
+    });
+    return Array.from(associatedSet);
+  }
+
+  function getOfferSearchText(offer, offerRegion) {
+    const title = offer.titre || offer.title || "";
+    const company = offer.entreprise || offer.company || "";
+    const domain = offer.domaine || offer.domain || "";
+    const city = offer.ville || offer.city || "";
+    const country = offer.pays || offer.country || "";
+
+    const countryEn = COUNTRY_EN_MAP[country] || "";
+    const cityEn = CITY_EN_MAP[city] || "";
+    const domainEn = DOMAIN_EN_MAP[domain] || "";
+    const regionEn = REGION_EN_MAP[offerRegion] || "";
+
+    return normalizeText(
+      `${title} ${formatTitle(title)} ${company} ${domain} ${domainEn} ${city} ${cityEn} ${country} ${countryEn} ${offerRegion} ${regionEn}`
+    );
+  }
+
+  /**
+   * Calcule le score de pertinence d'une offre :
+   *  - 2 : match exact sur la requête tapée
+   *  - 1 : match associé via un mot-clé synonyme du cluster détecté
+   *  - 0 : aucun match
+   */
+  function computeSearchScore(searchableStack, query, associatedKeywords) {
+    const isExactMatch =
+      associatedKeywords.length > 0 && isShortOrAmbiguousTerm(query)
+        ? matchesWholeWord(searchableStack, query)
+        : searchableStack.includes(query);
+
+    if (isExactMatch) {
+      return 2;
+    }
+
+    if (
+      associatedKeywords.length > 0 &&
+      associatedKeywords.some((kw) => matchesSearchTerm(searchableStack, kw))
+    ) {
+      return 1;
+    }
+
+    return 0;
+  }
+
+  // =========================================================================
   // 5. CHARGEMENT DES DONNÉES (offres.json)
   // =========================================================================
 
@@ -1021,57 +1304,60 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isLoaded) return;
 
     const query = normalizeText(searchInput.value);
+    const associatedKeywords = query ? getAssociatedKeywords(query) : [];
     const selectedCountry = countrySelect.value;
     const selectedDomain = domainSelect.value;
     const selectedDuration = durationSelect.value;
     const onlyFrenchConvention = conventionCheckbox.checked;
 
-    const filtered = allOffers.filter((offer) => {
+    const scoredOffers = [];
+
+    for (const offer of allOffers) {
       const offerRegion = getOfferRegion(offer);
 
-      // 1. Recherche mot-clé bilingue (FR + EN : ville, pays, région, domaine, poste, entreprise)
+      // 1. Filtre Région / Continent
+      if (selectedRegion && offerRegion !== selectedRegion) {
+        continue;
+      }
+
+      // 2. Filtre Pays
+      if (selectedCountry && offer.pays !== selectedCountry) {
+        continue;
+      }
+
+      // 3. Filtre Domaine
+      if (selectedDomain && offer.domaine !== selectedDomain) {
+        continue;
+      }
+
+      // 4. Filtre Durée (2-3 mois ou 4-6 mois)
+      if (selectedDuration && offer.dureeCategorie !== selectedDuration) {
+        continue;
+      }
+
+      // 5. Case à cocher Convention française uniquement
+      if (onlyFrenchConvention && !offer.conventionFr) {
+        continue;
+      }
+
+      // 6. Recherche mot-clé bilingue avec synonymes & score de pertinence
+      let score = 0;
       if (query) {
-        const countryEn = COUNTRY_EN_MAP[offer.pays] || "";
-        const cityEn = CITY_EN_MAP[offer.ville] || "";
-        const domainEn = DOMAIN_EN_MAP[offer.domaine] || "";
-        const regionEn = REGION_EN_MAP[offerRegion] || "";
-        const searchableStack = normalizeText(
-          `${offer.titre} ${formatTitle(offer.titre)} ${offer.entreprise} ${offer.ville} ${cityEn} ${offer.pays} ${countryEn} ${offerRegion} ${regionEn} ${offer.domaine} ${domainEn}`
-        );
-        if (!searchableStack.includes(query)) {
-          return false;
+        const searchableStack = getOfferSearchText(offer, offerRegion);
+        score = computeSearchScore(searchableStack, query, associatedKeywords);
+        if (score === 0) {
+          continue;
         }
       }
 
-      // 2. Filtre Région / Continent
-      if (selectedRegion && offerRegion !== selectedRegion) {
-        return false;
-      }
+      scoredOffers.push({ offer, score });
+    }
 
-      // 3. Filtre Pays
-      if (selectedCountry && offer.pays !== selectedCountry) {
-        return false;
-      }
+    if (query) {
+      scoredOffers.sort((a, b) => b.score - a.score);
+    }
 
-      // 4. Filtre Domaine
-      if (selectedDomain && offer.domaine !== selectedDomain) {
-        return false;
-      }
-
-      // 5. Filtre Durée (2-3 mois ou 4-6 mois)
-      if (selectedDuration && offer.dureeCategorie !== selectedDuration) {
-        return false;
-      }
-
-      // 6. Case à cocher Convention française uniquement
-      if (onlyFrenchConvention && !offer.conventionFr) {
-        return false;
-      }
-
-      return true;
-    });
-
-    currentFilteredOffers = filtered;
+    currentFilteredOffers = scoredOffers.map((item) => item.offer);
     if (resetPage) {
       currentPage = 1;
     }
