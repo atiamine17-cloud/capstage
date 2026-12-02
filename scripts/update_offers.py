@@ -38,7 +38,7 @@ OUTPUT_OFFERS_PATH = ROOT_DIR / "offres.json"
 REQUEST_TIMEOUT_SEC = 15
 ATS_NEW_TIMEOUT_SEC = 10
 # Limite par entreprise pour garder une sélection variée (priorisant Asie & Afrique)
-MAX_OFFERS_PER_COMPANY = 8
+MAX_OFFERS_PER_COMPANY = 15
 MIN_TOTAL_OFFERS_SAFEGUARD = 5
 
 HEADERS = {
@@ -57,39 +57,69 @@ ADZUNA_INTERN_TITLE_RE = re.compile(
 )
 
 # =============================================================================
-# MOTS-CLÉS DE FILTRAGE STAGE (TITRE)
+# MOTS-CLÉS DE FILTRAGE STAGE (TITRE & CONTRAT)
 # =============================================================================
+
+# Termes de stage non ambigus (toutes langues hors mot isolé "stage", sensible à l'anglais)
+UNAMBIGUOUS_INTERN_RE = re.compile(
+    r"\b("
+    r"intern|interns|internship|internships|"
+    r"stagiaire|pfe|"
+    r"co-op|coop|"
+    r"working\s+student|werkstudent|werkstudentin|praktikum|praktikant(?:in)?|pflichtpraktikum|"
+    r"student\s+worker|graduate\s+intern|"
+    r"becario|becaria|prácticas|practicas|estágio|estagio|tirocinio|tirocinante|afstudeerstage|meewerkstage"
+    r")\b",
+    re.IGNORECASE,
+)
 
 # Doit contenir un vrai terme de stage (avec limites de mots \b pour exclure "Internal" ou "International")
 INTERN_TITLE_POSITIVE_RE = re.compile(
     r"\b("
     r"intern|interns|internship|internships|"
-    r"stage|stagiaire|"
+    r"stage|stagiaire|pfe|"
     r"co-op|coop|"
-    r"apprentice|apprenticeship|"
-    r"working\s+student|werkstudent|werkstudentin|praktikum|praktikant(?:in)?|"
+    r"working\s+student|werkstudent|werkstudentin|praktikum|praktikant(?:in)?|pflichtpraktikum|"
     r"student\s+worker|graduate\s+intern|"
-    r"becario|becaria|prácticas|practicas|estágio|estagio|pfe"
+    r"becario|becaria|prácticas|practicas|estágio|estagio|tirocinio|tirocinante|afstudeerstage|meewerkstage"
     r")\b",
     re.IGNORECASE,
 )
 
-# Exclut les postes CDI qui encadrent des stagiaires ou les contrats d'alternance FR
+# Faux positifs anglais contenant le mot "stage" (stade de startup, régie, etc.)
+ENGLISH_FALSE_STAGE_RE = re.compile(
+    r"\b(early|late|seed|growth|series|venture|clinical|pre[\s-]?clinical|commercial|multi|next|first|second|third|initial|final|on|off|back|center|centre|main|sound|landing|deal|sales|pipeline|single|dual|two|three)[\s-]+stage\b"
+    r"|\bstage\s+(manager|management|director|technician|hand|crew|door|coach|lighting|design|designer|craft|gate|[0-9]+|[ivx]+)\b",
+    re.IGNORECASE,
+)
+
+# Marqueurs FR/NL confirmant que "stage" désigne bien un stage étudiant
+FRENCH_OR_DUTCH_STAGE_RE = re.compile(
+    r"^\s*(?:\[[^\]]+\]\s*|\([^\)]+\)\s*)*(?:offre\s+de\s+)?stage\b"
+    r"|\boffre\s+de\s+stage\b"
+    r"|\bstage\s+(de|d['’]|en|pfe|fin\s+d['’]|ingénieur|assistant|chargé|développeur|data|ia|ai|cyber|conseil|rh|ressources|marketing|finance|audit|juridique|commercial|communication|logistique|supply|achats|qualité|production|études|recherche|été|rémunéré|non\s+rémunéré|[3-6]\s*mois|h/f|f/h|m/f|f/m)\b"
+    r"|\b(hbo|wo|mbo)[\s-]*stage\b"
+    r"|\bstage[\s(-]+(hbo|wo|mbo|opdracht)\b"
+    r"|[-–—:/(\[]\s*stage\b",
+    re.IGNORECASE,
+)
+
+# Exclut les postes CDI encadrant des stagiaires, les profils seniors et les contrats hors stage
 INTERN_TITLE_NEGATIVE_RE = re.compile(
     r"\b("
-    r"intern(?:ship)?\s+program\s+manager|campus\s+recruiter|university\s+recruiter|"
+    r"intern(?:ship)?s?\s+(?:program\s+manager|manager|coordinator|recruiter|recruiting|talent|partner|lead|leader|supervisor|advisor|specialist|director|head)|"
+    r"(?:campus|university|early\s+careers?|early\s+talent|student|stagiaires?)\s+(?:program\s+manager|manager|coordinator|recruiter|recruiting|talent|partner|lead|leader|supervisor|advisor|specialist|director|head)|"
     r"recruiter|recruiting|coordinator,\s*university|"
-    r"director|head\s+of|vp\s+of|lead\s+engineer|staff\s+engineer|principal|"
-    r"alternance|alternant|alternante"
+    r"senior|sr\.?|staff|principal|director|vp|vice\s+president|head\s+of|chief|team\s+lead|tech\s+lead|lead\s+engineer|lead\s+developer|engineer\s+ii|engineer\s+iii|specialist\s+ii|"
+    r"alternance|alternant|alternante|apprentissage|apprenti|apprentie|apprentice|apprenticeship|contrat\s+pro|contrat\s+de\s+professionnalisation|"
+    r"cdd|freelance|independent\s+contractor|contractor|festanstellung|unbefristet|permanent\s+role|permanent\s+position|permanent\s+contract|v\.?i\.?e\.?|"
+    r"(?:veterinary|vet|medical|surgical|dental|clinical|pharmacy|postdoctoral|post[\s-]?doc)\s+intern(?:ship)?s?"
     r")\b",
     re.IGNORECASE,
 )
 
-# Pour SmartRecruiters quand typeOfEmployment == "intern" mais que le titre ne répète pas "Intern"
-SENIOR_FALSE_INTERN_RE = re.compile(
-    r"\b(senior|sr\.|manager|director|lead|principal|staff|head\s+of|vp|chief|specialist\s+ii|engineer\s+ii|engineer\s+iii)\b",
-    re.IGNORECASE,
-)
+# Pour compatibilité rétroactive éventuelle
+SENIOR_FALSE_INTERN_RE = INTERN_TITLE_NEGATIVE_RE
 
 # =============================================================================
 # GÉOGRAPHIE : PAYS, RÉGIONS, CODES ISO-2, VILLES (ASIE, AFRIQUE, MONDE)
@@ -651,13 +681,40 @@ def strip_html(raw_html: str) -> str:
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
-def is_internship_title(title: str) -> bool:
-    """Vérifie que l'intitulé correspond bien à une offre de stage."""
+def is_internship_title(title: str, employment_type: str = "") -> bool:
+    """Vérifie strictement que l'intitulé et le contrat correspondent à un vrai stage (exclut CDI, alternance et faux positifs anglais 'stage')."""
     if not title:
         return False
     if INTERN_TITLE_NEGATIVE_RE.search(title):
         return False
-    return bool(INTERN_TITLE_POSITIVE_RE.search(title))
+    if re.search(r"\bcdi\b", title, re.I) and not re.search(
+        r"(pr[eé][\s-]?embauche|tremplin|opportunit[eé]|embauche)\b", title, re.I
+    ):
+        return False
+    if not INTERN_TITLE_POSITIVE_RE.search(title):
+        return False
+
+    has_unambiguous_intern = bool(UNAMBIGUOUS_INTERN_RE.search(title))
+    if not has_unambiguous_intern:
+        if ENGLISH_FALSE_STAGE_RE.search(title):
+            return False
+        if not FRENCH_OR_DUTCH_STAGE_RE.search(title):
+            return False
+
+    emp_lower = (employment_type or "").strip().lower()
+    if emp_lower:
+        if re.search(r"\b(freelance|contractor|cdd|cdi|apprentice|apprenticeship|alternance)\b", emp_lower):
+            return False
+        if re.search(r"\b(permanent|fulltime_permanent|festanstellung)\b", emp_lower) and not has_unambiguous_intern:
+            return False
+        if (
+            emp_lower in {"full-time", "fulltime", "full_time"}
+            and not has_unambiguous_intern
+            and not re.search(r"^\s*stage\b|\boffre\s+de\s+stage\b", title, re.I)
+        ):
+            return False
+
+    return True
 
 
 def get_region_for_country(country_fr: str) -> str:
@@ -1050,7 +1107,8 @@ def fetch_greenhouse(company: dict[str, str]) -> list[tuple[dict[str, Any], floa
     results: list[tuple[dict[str, Any], float]] = []
     for job in jobs:
         title = (job.get("title") or "").strip()
-        if not is_internship_title(title):
+        emp_type = str(job.get("employmentType") or "")
+        if not is_internship_title(title, emp_type):
             continue
 
         loc_raw = (job.get("location") or {}).get("name") or ""
@@ -1107,10 +1165,11 @@ def fetch_lever(company: dict[str, str]) -> list[tuple[dict[str, Any], float]]:
     results: list[tuple[dict[str, Any], float]] = []
     for post in postings:
         title = (post.get("text") or "").strip()
-        if not is_internship_title(title):
+        categories = post.get("categories") or {}
+        commitment = str(categories.get("commitment") or "")
+        if not is_internship_title(title, commitment):
             continue
 
-        categories = post.get("categories") or {}
         all_locs = categories.get("allLocations") or []
         loc_raw = "; ".join(all_locs) if all_locs else (categories.get("location") or "")
         parsed_loc = parse_foreign_location(loc_raw)
@@ -1182,7 +1241,8 @@ def fetch_ashby(company: dict[str, str]) -> list[tuple[dict[str, Any], float]]:
             continue
 
         title = (job.get("title") or "").strip()
-        if not is_internship_title(title):
+        emp_type = str(job.get("employmentType") or "")
+        if not is_internship_title(title, emp_type):
             continue
 
         sec_locs = [
@@ -1283,7 +1343,9 @@ def fetch_smartrecruiters(company: dict[str, str]) -> list[tuple[dict[str, Any],
     preliminary: list[tuple[dict[str, Any], float, str]] = []
     for pid, item in raw_by_id.items():
         title = (item.get("name") or "").strip()
-        if not is_internship_title(title):
+        emp_obj = item.get("typeOfEmployment") or {}
+        emp_type = f"{emp_obj.get('id') or ''} {emp_obj.get('label') or ''}"
+        if not is_internship_title(title, emp_type):
             continue
 
         loc_obj = item.get("location") or {}
@@ -1392,7 +1454,8 @@ def fetch_workable(company: dict[str, str]) -> list[tuple[dict[str, Any], float]
     results: list[tuple[dict[str, Any], float]] = []
     for job in jobs:
         title = strip_html(job.get("title") or "").strip()
-        if not is_internship_title(title):
+        emp_type = str(job.get("employment_type") or "")
+        if not is_internship_title(title, emp_type):
             continue
 
         city_raw = (job.get("city") or "").strip()
@@ -1485,7 +1548,8 @@ def fetch_recruitee(company: dict[str, str]) -> list[tuple[dict[str, Any], float
     results: list[tuple[dict[str, Any], float]] = []
     for item in offers_raw:
         title = strip_html(item.get("title") or "").strip()
-        if not is_internship_title(title):
+        emp_type = str(item.get("employment_type_code") or "")
+        if not is_internship_title(title, emp_type):
             continue
 
         city_raw = (item.get("city") or "").strip()
@@ -1621,12 +1685,8 @@ def fetch_adzuna_all() -> tuple[list[tuple[dict[str, Any], float]], bool]:
             country_count = 0
             for job in jobs:
                 title = strip_html(job.get("title") or "")
-                if (
-                    not title
-                    or not ADZUNA_INTERN_TITLE_RE.search(title)
-                    or INTERN_TITLE_NEGATIVE_RE.search(title)
-                    or SENIOR_FALSE_INTERN_RE.search(title)
-                ):
+                contract_hint = f"{job.get('contract_type') or ''} {job.get('contract_time') or ''}".strip()
+                if not is_internship_title(title, contract_hint):
                     continue
 
                 company_name = strip_html(((job.get("company") or {}).get("display_name") or "")).strip()
@@ -1782,7 +1842,7 @@ def main() -> int:
     existing_offers = load_json_list(OUTPUT_OFFERS_PATH)
     cached_adzuna_offers: list[dict[str, Any]] = []
     for old_offer in existing_offers:
-        if isinstance(old_offer, dict) and is_adzuna_offer(old_offer):
+        if isinstance(old_offer, dict) and is_adzuna_offer(old_offer) and is_internship_title(str(old_offer.get("titre") or "")):
             copied = dict(old_offer)
             copied["source"] = "adzuna"
             cached_adzuna_offers.append(copied)
