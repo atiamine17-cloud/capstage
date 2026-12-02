@@ -58,3 +58,6 @@ python scripts/update_offers.py
 2. Dans **Settings → Pages**, sélectionne **Deploy from a branch** (`main` / `/ (root)`).
 3. Dans l'onglet **Actions → Update Internship Offers**, clique sur **Run workflow** pour déclencher immédiatement ta première collecte réelle !
 4. N'oublie pas de remplacer `TON_ID_FORMSPREE` dans `index.html` par ton vrai identifiant Formspree.
+
+### 5. Versionnage du site
+Pense à incrémenter de `+0.1` l'indicateur de version `#appVersion` (`BUILD : v1.3` → `v1.4`, etc.) dans le footer de `index.html` à chaque modification apportée au site.
