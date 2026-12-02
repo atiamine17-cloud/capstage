@@ -36,6 +36,7 @@ MANUAL_OFFERS_PATH = ROOT_DIR / "scripts" / "offres_manuelles.json"
 OUTPUT_OFFERS_PATH = ROOT_DIR / "offres.json"
 
 REQUEST_TIMEOUT_SEC = 15
+ATS_NEW_TIMEOUT_SEC = 10
 # Limite par entreprise pour garder une sélection variée (priorisant Asie & Afrique)
 MAX_OFFERS_PER_COMPANY = 8
 MIN_TOTAL_OFFERS_SAFEGUARD = 5
@@ -1378,6 +1379,177 @@ def fetch_smartrecruiters(company: dict[str, str]) -> list[tuple[dict[str, Any],
     return enriched
 
 
+def fetch_workable(company: dict[str, str]) -> list[tuple[dict[str, Any], float]]:
+    """Interroge l'API publique Workable (widget v1) et filtre les stages hors France."""
+    slug = company["slug"]
+    company_name = company["name"]
+    url = f"https://apply.workable.com/api/v1/widget/accounts/{slug}"
+
+    resp = requests.get(url, headers=HEADERS, timeout=ATS_NEW_TIMEOUT_SEC)
+    resp.raise_for_status()
+    jobs = (resp.json() or {}).get("jobs") or []
+
+    results: list[tuple[dict[str, Any], float]] = []
+    for job in jobs:
+        title = strip_html(job.get("title") or "").strip()
+        if not is_internship_title(title):
+            continue
+
+        city_raw = (job.get("city") or "").strip()
+        state_raw = (job.get("state") or "").strip()
+        country_raw = (job.get("country") or "").strip()
+        locations = job.get("locations") or []
+
+        iso_country = ""
+        loc_chunks: list[str] = []
+        if isinstance(locations, list) and locations:
+            country_codes = {
+                str(loc.get("countryCode") or "").strip().lower()
+                for loc in locations
+                if isinstance(loc, dict) and loc.get("countryCode")
+            }
+            if len(country_codes) == 1:
+                iso_country = next(iter(country_codes))
+            for loc in locations:
+                if not isinstance(loc, dict):
+                    continue
+                chunk = ", ".join(
+                    p
+                    for p in (
+                        str(loc.get("city") or "").strip(),
+                        str(loc.get("region") or "").strip(),
+                        str(loc.get("country") or "").strip(),
+                    )
+                    if p
+                )
+                if chunk:
+                    loc_chunks.append(chunk)
+
+        loc_raw = "; ".join(loc_chunks) if loc_chunks else ", ".join(p for p in (city_raw, state_raw, country_raw) if p)
+        parsed_loc = parse_foreign_location(loc_raw, iso_country=iso_country)
+        if not parsed_loc:
+            continue
+
+        ville, pays, drapeau, region = parsed_loc
+        dept_name = f"{job.get('department') or ''} {job.get('function') or ''} {job.get('industry') or ''}".strip()
+        description = strip_html(job.get("description") or "")
+
+        domaine = classify_domain(title, dept_name, description, company_name)
+        duree_cat, duree = extract_duration(title, description, pays)
+        remuneration = extract_remuneration(description)
+        workplace_hint = "remote" if job.get("telecommuting") else ""
+        conv_fr, visa_ok, remote_ok = detect_badges(title, loc_raw, description, pays, workplace_hint)
+        date_label, sort_ts = format_publication_date(job.get("published_on") or job.get("created_at"))
+
+        job_url = str(job.get("url") or job.get("shortlink") or job.get("application_url") or "").strip()
+        shortcode = str(job.get("shortcode") or job.get("code") or "").strip()
+        if not shortcode and job_url:
+            shortcode = job_url.rstrip("/").split("/")[-1]
+        if not job_url or not shortcode:
+            continue
+
+        offer = {
+            "id": f"wk-{slug.lower()}-{shortcode}",
+            "source": "workable",
+            "titre": title,
+            "entreprise": company_name,
+            "ville": ville,
+            "pays": pays,
+            "region": region,
+            "drapeau": drapeau,
+            "domaine": domaine,
+            "dureeCategorie": duree_cat,
+            "duree": duree,
+            "remuneration": remuneration,
+            "conventionFr": conv_fr,
+            "visaFacilite": visa_ok,
+            "teletravailPartiel": remote_ok or bool(job.get("telecommuting")),
+            "datePublication": date_label,
+            "url": job_url,
+        }
+        results.append((offer, sort_ts))
+
+    return results
+
+
+def fetch_recruitee(company: dict[str, str]) -> list[tuple[dict[str, Any], float]]:
+    """Interroge l'API publique Recruitee et filtre les stages hors France."""
+    slug = company["slug"]
+    company_name = company["name"]
+    url = f"https://{slug}.recruitee.com/api/offers/"
+
+    resp = requests.get(url, headers=HEADERS, timeout=ATS_NEW_TIMEOUT_SEC)
+    resp.raise_for_status()
+    offers_raw = (resp.json() or {}).get("offers") or []
+
+    results: list[tuple[dict[str, Any], float]] = []
+    for item in offers_raw:
+        title = strip_html(item.get("title") or "").strip()
+        if not is_internship_title(title):
+            continue
+
+        city_raw = (item.get("city") or "").strip()
+        country_raw = (item.get("country") or "").strip()
+        iso_country = (item.get("country_code") or "").strip().lower()
+
+        if not city_raw and not country_raw and isinstance(item.get("locations"), list):
+            loc_items = [loc for loc in item["locations"] if isinstance(loc, dict)]
+            if loc_items:
+                city_raw = str(loc_items[0].get("city") or "").strip()
+                country_raw = str(loc_items[0].get("country") or "").strip()
+                if not iso_country:
+                    iso_country = str(loc_items[0].get("country_code") or "").strip().lower()
+
+        loc_raw = ", ".join(p for p in (city_raw, country_raw) if p)
+        parsed_loc = parse_foreign_location(loc_raw, iso_country=iso_country)
+        if not parsed_loc:
+            continue
+
+        ville, pays, drapeau, region = parsed_loc
+        dept_name = f"{item.get('department') or ''} {item.get('category_code') or ''}".strip()
+        description = strip_html(
+            f"{item.get('description') or ''} {item.get('requirements') or ''} {item.get('sharing_description') or ''}"
+        )
+
+        domaine = classify_domain(title, dept_name, description, company_name)
+        duree_cat, duree = extract_duration(title, description, pays)
+        remuneration = extract_remuneration(description)
+        is_remote_or_hybrid = bool(item.get("remote") or item.get("hybrid"))
+        workplace_hint = "remote" if item.get("remote") else ("hybrid" if item.get("hybrid") else "")
+        conv_fr, visa_ok, remote_ok = detect_badges(title, loc_raw, description, pays, workplace_hint)
+        date_label, sort_ts = format_publication_date(
+            item.get("created_at") or item.get("published_at") or item.get("updated_at")
+        )
+
+        careers_url = str(item.get("careers_url") or "").strip()
+        offer_id = str(item.get("id") or item.get("slug") or item.get("position") or "").strip()
+        if not careers_url or not offer_id:
+            continue
+
+        offer = {
+            "id": f"rc-{slug.lower()}-{offer_id}",
+            "source": "recruitee",
+            "titre": title,
+            "entreprise": company_name,
+            "ville": ville,
+            "pays": pays,
+            "region": region,
+            "drapeau": drapeau,
+            "domaine": domaine,
+            "dureeCategorie": duree_cat,
+            "duree": duree,
+            "remuneration": remuneration,
+            "conventionFr": conv_fr,
+            "visaFacilite": visa_ok,
+            "teletravailPartiel": remote_ok or is_remote_or_hybrid,
+            "datePublication": date_label,
+            "url": careers_url,
+        }
+        results.append((offer, sort_ts))
+
+    return results
+
+
 def is_adzuna_offer(offer: dict[str, Any]) -> bool:
     """Identifie une offre provenant d'Adzuna via son marqueur source, son URL ou son ID."""
     source = str(offer.get("source") or "").strip().lower()
@@ -1631,7 +1803,7 @@ def main() -> int:
         ats = (company.get("ats") or "").lower().strip()
         slug = (company.get("slug") or "").strip()
 
-        if not slug or ats not in {"greenhouse", "lever", "ashby", "smartrecruiters"}:
+        if not slug or ats not in {"greenhouse", "lever", "ashby", "smartrecruiters", "workable", "recruitee"}:
             print(f"  [SKIP] Entrée invalide : {company}")
             continue
 
@@ -1645,20 +1817,38 @@ def main() -> int:
             elif ats == "ashby":
                 found = fetch_ashby(company)
                 capped = cap_company_offers(found, MAX_OFFERS_PER_COMPANY)
+            elif ats == "workable":
+                found = fetch_workable(company)
+                capped = cap_company_offers(found, MAX_OFFERS_PER_COMPANY)
+            elif ats == "recruitee":
+                found = fetch_recruitee(company)
+                capped = cap_company_offers(found, MAX_OFFERS_PER_COMPANY)
             else:
                 capped = fetch_smartrecruiters(company)
                 found = capped
 
             scraped_with_ts.extend(capped)
             success_boards += 1
-            print(f"  [OK] {name:<18} ({ats:<15}) -> {len(found)} stage(s) hors FR ({len(capped)} retenu(s))")
+            if ats in {"workable", "recruitee"}:
+                print(f"  [{ats.capitalize()}] {name} -> {len(capped)} offres")
+            else:
+                print(f"  [OK] {name:<18} ({ats:<15}) -> {len(found)} stage(s) hors FR ({len(capped)} retenu(s))")
         except requests.HTTPError as exc:
             status = exc.response.status_code if exc.response is not None else "?"
-            print(f"  [WARN] {name:<18} ({ats}:{slug}) indisponible (HTTP {status})")
+            if ats in {"workable", "recruitee"}:
+                print(f"  [{ats.capitalize()}] {name} -> HTTP {status}")
+            else:
+                print(f"  [WARN] {name:<18} ({ats}:{slug}) indisponible (HTTP {status})")
         except requests.RequestException as exc:
-            print(f"  [WARN] {name:<18} ({ats}:{slug}) erreur réseau : {exc}")
+            if ats in {"workable", "recruitee"}:
+                print(f"  [{ats.capitalize()}] {name} -> erreur réseau : {exc}")
+            else:
+                print(f"  [WARN] {name:<18} ({ats}:{slug}) erreur réseau : {exc}")
         except Exception as exc:  # noqa: BLE001
-            print(f"  [WARN] {name:<18} ({ats}:{slug}) erreur inattendue : {exc}")
+            if ats in {"workable", "recruitee"}:
+                print(f"  [{ats.capitalize()}] {name} -> erreur inattendue : {exc}")
+            else:
+                print(f"  [WARN] {name:<18} ({ats}:{slug}) erreur inattendue : {exc}")
 
     # Collecte complémentaire Adzuna (lundi/jeudi ou FORCE_ADZUNA=1), sinon conservation du cache
     refresh_adzuna, adzuna_reason = should_refresh_adzuna()
