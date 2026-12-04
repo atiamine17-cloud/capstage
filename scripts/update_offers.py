@@ -20,9 +20,11 @@ import re
 import sys
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
 
@@ -45,6 +47,23 @@ HEADERS = {
     "User-Agent": "CapStageBot/1.0 (+https://github.com; student internship aggregator)",
     "Accept": "application/json",
 }
+
+LINKCHECK_TIMEOUT_SEC = 6
+LINKCHECK_MAX_WORKERS = 15
+LINKCHECK_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+}
+
+# Détecte les redirections explicites vers une page d'erreur (sans faux positifs sur un ID numérique contenant "404")
+DEAD_URL_PATH_RE = re.compile(
+    r"(?:^|[/\-_])(404|not[-_]?found|job[-_]?closed|error[-_]?404)(?:$|[/\-_.])",
+    re.IGNORECASE,
+)
 
 # Configuration Adzuna (API gratuite PME / Startups — max 25 appels/mois & 5 appels/min)
 ADZUNA_COUNTRIES: list[str] = ["gb", "us", "de"]
@@ -1856,6 +1875,89 @@ def normalize_offer_signature(offer: dict[str, Any]) -> tuple[str, str, str]:
     return (company, title, country)
 
 
+def is_url_alive(url: str) -> bool:
+    """
+    Vérifie qu'une URL d'offre ne renvoie pas 404 ou 410 (ni redirection vers une page 404/job-closed).
+    En cas de timeout, erreur réseau ou blocage anti-bot (403/429), retourne True par sécurité.
+    """
+    clean_url = (url or "").strip()
+    if not clean_url:
+        return False
+
+    try:
+        resp = requests.head(
+            clean_url,
+            allow_redirects=True,
+            timeout=LINKCHECK_TIMEOUT_SEC,
+            headers=LINKCHECK_HEADERS,
+        )
+        status_code = resp.status_code
+        final_url = resp.url or clean_url
+
+        # Certains serveurs (ex. Pinterest Careers) renvoient 405, 403 ou même un faux 404 sur HEAD
+        # tout en répondant 200 sur GET : on confirme donc via un GET streamé immédiatement fermé.
+        if status_code in {405, 403, 404, 410}:
+            get_resp = requests.get(
+                clean_url,
+                allow_redirects=True,
+                timeout=LINKCHECK_TIMEOUT_SEC,
+                headers=LINKCHECK_HEADERS,
+                stream=True,
+            )
+            try:
+                status_code = get_resp.status_code
+                final_url = get_resp.url or clean_url
+            finally:
+                get_resp.close()
+
+        if status_code in {403, 429}:
+            return True
+
+        if status_code in {404, 410}:
+            return False
+
+        final_path = urlparse(final_url).path or ""
+        if DEAD_URL_PATH_RE.search(final_path):
+            return False
+
+        return True
+    except requests.RequestException:
+        return True
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def filter_alive_offers(offers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Vérifie toutes les offres en parallèle et supprime les liens morts (404 / 410)."""
+    total = len(offers)
+    if total == 0:
+        print("[LinkCheck] 0 liens morts (404/410) supprimés sur 0 offres")
+        return offers
+
+    t0 = time.perf_counter()
+    urls = [str(offer.get("url") or "") for offer in offers]
+
+    with ThreadPoolExecutor(max_workers=LINKCHECK_MAX_WORKERS) as executor:
+        alive_flags = list(executor.map(is_url_alive, urls))
+
+    alive_offers: list[dict[str, Any]] = []
+    dead_offers: list[dict[str, Any]] = []
+    for offer, is_alive in zip(offers, alive_flags):
+        if is_alive:
+            alive_offers.append(offer)
+        else:
+            dead_offers.append(offer)
+
+    elapsed = time.perf_counter() - t0
+    print(f"\n[LinkCheck] {len(dead_offers)} liens morts (404/410) supprimés sur {total} offres ({elapsed:.1f}s)")
+    for dead in dead_offers[:10]:
+        print(f"  - [404/410] {dead.get('entreprise')} — {dead.get('titre')} ({dead.get('url')})")
+    if len(dead_offers) > 10:
+        print(f"  - ... et {len(dead_offers) - 10} autre(s) lien(s) mort(s) supprimé(s).")
+
+    return alive_offers
+
+
 def main() -> int:
     if "--adzuna-only" in sys.argv:
         print("[CapStage] Mode test --adzuna-only (sans modification de offres.json)")
@@ -2035,6 +2137,8 @@ def main() -> int:
         *merged_cached_adzuna,
     ]
 
+    merged_offers = filter_alive_offers(merged_offers)
+
     domain_counts = Counter(offer.get("domaine", "Autre") for offer in merged_offers)
     region_counts = Counter(offer.get("region", "Europe") for offer in merged_offers)
 
@@ -2074,6 +2178,13 @@ def main() -> int:
     ]:
         print(f"    - {dom_name:<24} : {domain_counts.get(dom_name, 0)}")
     print("=" * 72)
+
+    if companies and success_boards == 0:
+        print(
+            "[GARDE-FOU] Aucun board ATS accessible (réseau indisponible) : "
+            "offres.json existant conservé sans modification."
+        )
+        return 1
 
     if len(merged_offers) < MIN_TOTAL_OFFERS_SAFEGUARD:
         print(
