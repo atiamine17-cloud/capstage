@@ -812,8 +812,8 @@ def classify_domain(
     company_name: str = "",
 ) -> str:
     """
-    Classe le poste dans l'un des 8 domaines du site avec ordre de priorité strict :
-    Jeux Vidéo -> Design -> Transport & Logistique -> Finance -> Marketing -> Business Development -> Tech -> Autre
+    Classe le poste dans l'un des 9 domaines du site avec ordre de priorité strict :
+    Jeux Vidéo -> Design -> Transport & Logistique -> Finance -> Marketing -> Business Development -> Informatique -> Tech -> Autre
     """
     role_text = f"{title} {department}".lower()
     desc_snippet = (description or "")[:2000].lower()
@@ -907,10 +907,39 @@ def classify_domain(
     ):
         return "Business Development"
 
-    # 7. TECH
+    # 7. INFORMATIQUE
     if re.search(
-        r"\b(software|engineer|engineering|developer|développeur|developpeur|frontend|front-end|backend|back-end|full-stack|fullstack|data|machine\s+learning|\bai\b|ml\b|security|cyber|devops|sre|cloud|mobile|ios|android|product\s+manag(?:er|ement)|research\s+scientist|systems|hardware|robotics|it\s+support|qa|informatique)\b",
+        r"\b("
+        r"software|"
+        r"developer(?:s)?|d[eé]veloppeu(?:r|se|rs)|"
+        r"informatique|"
+        r"engineer(?:ing|s)?|"
+        r"data|"
+        r"ai|"
+        r"machine\s+learning|"
+        r"cyber(?:security|s[eé]curit[eé])?|"
+        r"security|"
+        r"cloud|"
+        r"devops|"
+        r"front[\s-]?end|back[\s-]?end|full[\s-]?stack|"
+        r"web|"
+        r"it|"
+        r"(?<!non[- ])tech|"
+        r"qa|"
+        r"testing|"
+        r"systems?|"
+        r"networks?|networking"
+        r")\b",
         role_text,
+        re.IGNORECASE,
+    ):
+        return "Informatique"
+
+    # 8. TECH (Produit, Hardware, Robotique, Recherche hors mots-clés Informatique directs)
+    if re.search(
+        r"\b(ml|sre|mobile|ios|android|product\s+manag(?:er|ement)|research\s+scientist|hardware|robotics)\b",
+        role_text,
+        re.IGNORECASE,
     ):
         return "Tech"
 
@@ -1845,6 +1874,15 @@ def main() -> int:
         if isinstance(old_offer, dict) and is_adzuna_offer(old_offer) and is_internship_title(str(old_offer.get("titre") or "")):
             copied = dict(old_offer)
             copied["source"] = "adzuna"
+            if copied.get("domaine") in {"Tech", "Autre", "", None}:
+                reclassified = classify_domain(
+                    str(copied.get("titre") or ""),
+                    "",
+                    "",
+                    str(copied.get("entreprise") or ""),
+                )
+                if reclassified != "Autre":
+                    copied["domaine"] = reclassified
             cached_adzuna_offers.append(copied)
 
     companies = load_json_list(COMPANIES_PATH)
@@ -2024,6 +2062,7 @@ def main() -> int:
     print("-" * 72)
     print("  RÉPARTITION PAR DOMAINE :")
     for dom_name in [
+        "Informatique",
         "Tech",
         "Transport & Logistique",
         "Jeux Vidéo",

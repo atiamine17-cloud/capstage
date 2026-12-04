@@ -624,6 +624,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Correspondance Domaines (clé technique FR -> affichage EN)
   const DOMAIN_EN_MAP = {
+    Informatique: "IT & Tech",
     "Business Development": "Business Development",
     Marketing: "Marketing",
     Tech: "Tech",
@@ -1112,8 +1113,186 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const WHOLE_WORD_REGEX_CACHE = new Map();
 
+  const SEARCH_STOP_WORDS = new Set([
+    "stage",
+    "stages",
+    "internship",
+    "intern",
+    "licence",
+    "bachelor",
+    "master",
+    "m1",
+    "m2",
+    "l1",
+    "l2",
+    "l3",
+    "but",
+    "bts",
+    "ecole",
+    "formation",
+    "etudiant",
+    "de",
+    "du",
+    "des",
+    "la",
+    "le",
+    "les",
+    "en",
+    "et",
+    "a",
+    "pour",
+    "dans",
+  ]);
+
+  // Passerelles Formation / Cursus -> Métiers et domaines compatibles
+  const DEGREE_TO_KEYWORDS = [
+    // Relations & Affaires Internationales / Géopolitique / LEA
+    {
+      triggers: [
+        "relation",
+        "international",
+        "affair",
+        "geopolit",
+        "diplomat",
+        "lea",
+        "commerce",
+      ],
+      keywords: [
+        "supply chain",
+        "logistics",
+        "logistique",
+        "business development",
+        "export",
+        "import",
+        "trade",
+        "operations",
+        "procurement",
+        "achats",
+        "risk",
+        "risque",
+        "consulting",
+        "strategy",
+        "public affairs",
+        "compliance",
+        "partnerships",
+        "sales",
+        "international",
+      ],
+    },
+    // École de commerce / Management / Éco-Gestion
+    {
+      triggers: ["commerc", "gestion", "econom", "manag", "bba", "pge", "business"],
+      keywords: [
+        "business development",
+        "sales",
+        "marketing",
+        "finance",
+        "consulting",
+        "strategy",
+        "operations",
+        "project manager",
+        "account",
+        "product",
+        "analyst",
+      ],
+    },
+    // Droit / Juridique / Sciences Po
+    {
+      triggers: ["droit", "jurid", "law", "polit", "science"],
+      keywords: [
+        "legal",
+        "compliance",
+        "risk",
+        "public affairs",
+        "policy",
+        "contracts",
+        "privacy",
+        "esg",
+        "rse",
+        "governance",
+      ],
+    },
+    // Communication / Marketing
+    {
+      triggers: ["communic", "market", "pub", "media", "journal"],
+      keywords: [
+        "marketing",
+        "communication",
+        "social media",
+        "content",
+        "brand",
+        "growth",
+        "pr",
+        "events",
+        "seo",
+        "crm",
+        "digital",
+      ],
+    },
+    // Informatique / Ingénieur / Data
+    {
+      triggers: ["informat", "ingenieur", "dev", "code", "data", "cyber", "tech"],
+      keywords: [
+        "software",
+        "developer",
+        "engineer",
+        "data",
+        "ai",
+        "cloud",
+        "cyber",
+        "security",
+        "web",
+        "frontend",
+        "backend",
+        "product",
+        "it",
+      ],
+    },
+  ];
+
   function escapeRegExp(str) {
     return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function tokenizeText(normalizedStr) {
+    if (!normalizedStr) return [];
+    return normalizedStr
+      .replace(/\b[ld]['’]/g, "")
+      .split(/[^a-z0-9&]+/)
+      .filter(Boolean);
+  }
+
+  /**
+   * Retire les terminaisons courantes en fin de mot (es, s, e, x) sur les mots de plus de 4 lettres
+   * afin de rapprocher singulier/pluriel et variantes (ex. "relations internationales" -> "relation international").
+   */
+  function stemWord(word) {
+    const w = normalizeText(word);
+    if (w.length <= 4) {
+      return w;
+    }
+    return w.replace(/(es|s|e|x)$/, "");
+  }
+
+  /**
+   * Nettoie la requête utilisateur (suppression des mots parasites + extraction des tokens et stems).
+   */
+  function parseSearchQuery(rawInput) {
+    const rawQuery = normalizeText(rawInput);
+    if (!rawQuery) return null;
+
+    const rawTokens = tokenizeText(rawQuery);
+    const meaningfulTokens = rawTokens.filter((tok) => !SEARCH_STOP_WORDS.has(tok));
+    const tokens = meaningfulTokens.length > 0 ? meaningfulTokens : rawTokens;
+    const cleanedQuery = tokens.length > 0 ? tokens.join(" ") : rawQuery;
+    const stems = Array.from(new Set(tokens.map(stemWord)));
+
+    return {
+      rawQuery,
+      cleanedQuery,
+      tokens,
+      stems,
+    };
   }
 
   /**
@@ -1146,20 +1325,44 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /**
-   * Retourne tous les mots-clés synonymes des clusters correspondant à la requête normalisée.
+   * Retourne tous les mots-clés synonymes des clusters correspondant à la requête analysée.
    */
-  function getAssociatedKeywords(query) {
-    if (!query) return [];
+  function getAssociatedKeywords(parsedQuery) {
+    if (!parsedQuery) return [];
 
-    // Passe 1 : correspondance directe (mot-clé exact ou inclus dans une requête multi-mots)
+    const { cleanedQuery, tokens, stems } = parsedQuery;
+    const queryStemmedPhrase = tokens.map(stemWord).join(" ");
+    const stemSet = new Set(stems);
+
+    // Passe 1 : correspondance directe ou par stems sur les mots-clés du cluster
     let matchedClusters = SEARCH_CLUSTERS.filter((cluster) =>
-      cluster.some((kw) => kw === query || matchesSearchTerm(query, kw))
+      cluster.some((kw) => {
+        if (kw === cleanedQuery || matchesSearchTerm(cleanedQuery, kw)) {
+          return true;
+        }
+        const rawKwTokens = tokenizeText(kw);
+        const meaningfulKwTokens = rawKwTokens.filter((tok) => !SEARCH_STOP_WORDS.has(tok));
+        const kwTokens = meaningfulKwTokens.length > 0 ? meaningfulKwTokens : rawKwTokens;
+        if (kwTokens.length === 0) return false;
+        const kwStems = kwTokens.map(stemWord);
+        if (kwStems.join(" ") === queryStemmedPhrase) {
+          return true;
+        }
+        if (!isShortOrAmbiguousTerm(kw)) {
+          return kwStems.every((st) => stemSet.has(st));
+        }
+        return false;
+      })
     );
 
-    // Passe 2 : secours par préfixe de mot lors de la saisie progressive (min. 3 caractères)
-    if (matchedClusters.length === 0 && query.length >= 3) {
+    // Passe 2 : secours par préfixe de mot lors de la saisie progressive (min. 4 caractères)
+    if (matchedClusters.length === 0 && cleanedQuery.length >= 4) {
       matchedClusters = SEARCH_CLUSTERS.filter((cluster) =>
-        cluster.some((kw) => startsWordIn(kw, query))
+        cluster.some(
+          (kw) =>
+            startsWordIn(kw, cleanedQuery) ||
+            (stems.length === 1 && stems[0].length >= 4 && startsWordIn(kw, stems[0]))
+        )
       );
     }
 
@@ -1170,6 +1373,35 @@ document.addEventListener("DOMContentLoaded", () => {
       cluster.forEach((kw) => associatedSet.add(kw));
     });
     return Array.from(associatedSet);
+  }
+
+  /**
+   * Retourne les mots-clés métiers compatibles à partir de la table DEGREE_TO_KEYWORDS.
+   */
+  function getDegreeKeywords(parsedQuery) {
+    if (!parsedQuery) return [];
+
+    const { tokens, stems } = parsedQuery;
+    const degreeSet = new Set();
+
+    DEGREE_TO_KEYWORDS.forEach((entry) => {
+      const matched = entry.triggers.some((trigger) => {
+        if (trigger.length <= 3) {
+          return tokens.includes(trigger) || stems.includes(trigger);
+        }
+        const triggerStem = stemWord(trigger);
+        return (
+          tokens.some((tok) => tok.startsWith(triggerStem)) ||
+          stems.some((st) => st.startsWith(triggerStem))
+        );
+      });
+
+      if (matched) {
+        entry.keywords.forEach((kw) => degreeSet.add(kw));
+      }
+    });
+
+    return Array.from(degreeSet);
   }
 
   function getOfferSearchText(offer, offerRegion) {
@@ -1191,23 +1423,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
   /**
    * Calcule le score de pertinence d'une offre :
-   *  - 2 : match exact sur la requête tapée
-   *  - 1 : match associé via un mot-clé synonyme du cluster détecté
+   *  - 3 : correspondance exacte sur la requête nettoyée ou tous ses stems
+   *  - 2 : match via un synonyme direct dans SEARCH_CLUSTERS
+   *  - 1 : match via un métier compatible de DEGREE_TO_KEYWORDS
    *  - 0 : aucun match
    */
-  function computeSearchScore(searchableStack, query, associatedKeywords) {
-    const isExactMatch =
-      associatedKeywords.length > 0 && isShortOrAmbiguousTerm(query)
-        ? matchesWholeWord(searchableStack, query)
-        : searchableStack.includes(query);
+  function computeSearchScore(searchableStack, offerStems, parsedQuery, clusterKeywords, degreeKeywords) {
+    const { cleanedQuery, stems } = parsedQuery;
+    const hasExpandedSearch = clusterKeywords.length > 0 || degreeKeywords.length > 0;
 
-    if (isExactMatch) {
+    const isDirectCleanedMatch =
+      hasExpandedSearch && isShortOrAmbiguousTerm(cleanedQuery)
+        ? matchesWholeWord(searchableStack, cleanedQuery)
+        : searchableStack.includes(cleanedQuery);
+
+    const hasAllStems = stems.length > 0 && stems.every((st) => offerStems.has(st));
+
+    if (isDirectCleanedMatch || hasAllStems) {
+      return 3;
+    }
+
+    if (
+      clusterKeywords.length > 0 &&
+      clusterKeywords.some((kw) => matchesSearchTerm(searchableStack, kw))
+    ) {
       return 2;
     }
 
     if (
-      associatedKeywords.length > 0 &&
-      associatedKeywords.some((kw) => matchesSearchTerm(searchableStack, kw))
+      degreeKeywords.length > 0 &&
+      degreeKeywords.some((kw) => matchesSearchTerm(searchableStack, kw))
     ) {
       return 1;
     }
@@ -1303,8 +1548,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function applyFilters({ withLoading = false, resetPage = false } = {}) {
     if (!isLoaded) return;
 
-    const query = normalizeText(searchInput.value);
-    const associatedKeywords = query ? getAssociatedKeywords(query) : [];
+    const parsedQuery = parseSearchQuery(searchInput.value);
+    const clusterKeywords = parsedQuery ? getAssociatedKeywords(parsedQuery) : [];
+    const degreeKeywords = parsedQuery ? getDegreeKeywords(parsedQuery) : [];
     const selectedCountry = countrySelect.value;
     const selectedDomain = domainSelect.value;
     const selectedDuration = durationSelect.value;
@@ -1340,11 +1586,18 @@ document.addEventListener("DOMContentLoaded", () => {
         continue;
       }
 
-      // 6. Recherche mot-clé bilingue avec synonymes & score de pertinence
+      // 6. Recherche mot-clé bilingue avec stems, synonymes & passerelles formation
       let score = 0;
-      if (query) {
+      if (parsedQuery) {
         const searchableStack = getOfferSearchText(offer, offerRegion);
-        score = computeSearchScore(searchableStack, query, associatedKeywords);
+        const offerStems = new Set(tokenizeText(searchableStack).map(stemWord));
+        score = computeSearchScore(
+          searchableStack,
+          offerStems,
+          parsedQuery,
+          clusterKeywords,
+          degreeKeywords
+        );
         if (score === 0) {
           continue;
         }
@@ -1353,7 +1606,7 @@ document.addEventListener("DOMContentLoaded", () => {
       scoredOffers.push({ offer, score });
     }
 
-    if (query) {
+    if (parsedQuery) {
       scoredOffers.sort((a, b) => b.score - a.score);
     }
 

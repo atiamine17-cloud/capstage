@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- RÈGLE PROJET : Incrémenter le numéro de version dans #appVersion (BUILD : v1.3 -> +0.1, ex. v1.4) à chaque modification du site. -->
+<!-- RÈGLE PROJET : Incrémenter le numéro de version dans #appVersion (BUILD : v1.4 -> +0.1, ex. v1.5) à chaque modification du site. -->
 <html lang="fr" data-lang="fr">
 <head>
   <meta charset="UTF-8" />
@@ -183,6 +183,7 @@
                 <label for="domainSelect" class="filter-label" data-i18n="filterDomainLabel">Domaine</label>
                 <select id="domainSelect">
                   <option value="" data-i18n="filterDomainAll">Tous les domaines</option>
+                  <option value="Informatique">Informatique</option>
                   <option value="Business Development">Business Development</option>
                   <option value="Marketing">Marketing</option>
                   <option value="Tech">Tech</option>
@@ -314,6 +315,7 @@
                     <label for="emptyDomain" data-i18n="emptyDomainLabel">Domaine recherché *</label>
                     <select id="emptyDomain" name="domaine" required>
                       <option value="" disabled selected data-i18n="formDomainPlaceholder">Choisir un domaine</option>
+                      <option value="Informatique">Informatique</option>
                       <option value="Business Development">Business Development</option>
                       <option value="Marketing">Marketing</option>
                       <option value="Tech">Tech</option>
@@ -445,6 +447,7 @@
                 <label for="sectionDomain" data-i18n="sectionDomainLabel">Domaine *</label>
                 <select id="sectionDomain" name="domaine" required>
                   <option value="" disabled selected data-i18n="sectionDomainPlaceholder">Sélectionner ton domaine</option>
+                  <option value="Informatique">Informatique</option>
                   <option value="Business Development">Business Development</option>
                   <option value="Marketing">Marketing</option>
                   <option value="Tech">Tech</option>
@@ -476,7 +479,7 @@
       <div class="footer-links">
         <span data-i18n="footerStatus">STATUT : 100 % GRATUIT</span>
         <span class="footer-sep" aria-hidden="true">|</span>
-        <span id="appVersion" class="footer-version">BUILD : v1.3</span>
+        <span id="appVersion" class="footer-version">BUILD : v1.4</span>
         <span class="footer-sep" aria-hidden="true">|</span>
         <button type="button" class="footer-link-btn" id="footerOpenModalBtn" data-i18n="footerAlertBtn">
           [OUVRIR ALERTES.MSG]
@@ -557,6 +560,7 @@
             <label for="modalDomain" data-i18n="modalDomainLabel">Domaine *</label>
             <select id="modalDomain" name="domaine" required>
               <option value="" disabled selected data-i18n="formDomainPlaceholder">Choisir un domaine</option>
+              <option value="Informatique">Informatique</option>
               <option value="Business Development">Business Development</option>
               <option value="Marketing">Marketing</option>
               <option value="Tech">Tech</option>
