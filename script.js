@@ -15,12 +15,18 @@ document.addEventListener("DOMContentLoaded", () => {
   // --- Références DOM ---
   const searchInput = document.getElementById("searchInput");
   const regionChips = document.querySelectorAll(".region-chip[data-region]");
+  const suggestionChips = document.querySelectorAll(".suggestion-chip");
   const regionChipEurope = document.getElementById("regionChipEurope");
   const countrySelect = document.getElementById("countrySelect");
   const domainSelect = document.getElementById("domainSelect");
   const durationSelect = document.getElementById("durationSelect");
   const conventionCheckbox = document.getElementById("conventionCheckbox");
   const conventionLabelText = document.getElementById("conventionLabelText");
+  const toggleAdvancedFiltersBtn = document.getElementById("toggleAdvancedFiltersBtn");
+  const advancedFiltersPanel = document.getElementById("advancedFiltersPanel");
+  const salarySelect = document.getElementById("salarySelect");
+  const levelSelect = document.getElementById("levelSelect");
+  const languageSelect = document.getElementById("languageSelect");
 
   const resultsCount = document.getElementById("resultsCount");
   const resetFiltersBtn = document.getElementById("resetFiltersBtn");
@@ -100,6 +106,14 @@ document.addEventListener("DOMContentLoaded", () => {
       regionChipLatAm: "[🌎 Amérique Latine]",
       regionChipOceania: "[🌏 Océanie]",
 
+      searchSuggestionsAria: "Exemples de recherche",
+      searchSuggestionsLabel: "EXEMPLES :",
+      suggestIR: "[Relations Internationales]",
+      suggestSC: "[Supply Chain]",
+      suggestMarketing: "[Marketing]",
+      suggestIT: "[Informatique]",
+      suggestFinance: "[Finance]",
+
       filterSearchLabel: "Recherche mot-clé",
       filterSearchPlaceholder: "Poste, entreprise, ville (ex. Tokyo, Casablanca...)",
       filterCountryLabel: "Pays cible",
@@ -111,6 +125,28 @@ document.addEventListener("DOMContentLoaded", () => {
       filterDurationShort: "2–3 mois",
       filterDurationLong: "4–6 mois",
       filterConventionLabel: "Convention de stage française acceptée uniquement",
+      advancedFiltersTitle: "Filtres avancés",
+      filterSalaryLabel: "Rémunération",
+      filterSalaryAll: "Toutes les offres",
+      filterSalarySpecified: "Rémunération précisée uniquement",
+      filterSalaryExcludeUnpaid: "Exclure les stages non rémunérés",
+      filterSalaryUnspecified: "Non précisée",
+      filterLevelLabel: "Niveau d'étude",
+      filterLevelAll: "Tous les niveaux",
+      filterLevelBachelor: "Bachelor / Licence / Undergrad",
+      filterLevelMaster: "Master / MBA / Fin d'études (PFE)",
+      filterLevelPhd: "PhD / Doctorat",
+      filterLevelUnspecified: "Non précisé",
+      filterLanguageLabel: "Langue mentionnée",
+      filterLanguageAll: "Toutes les langues",
+      filterLangFr: "Français",
+      filterLangEn: "Anglais",
+      filterLangDe: "Allemand",
+      filterLangEs: "Espagnol",
+      filterLangIt: "Italien",
+      filterLangNl: "Néerlandais",
+      filterLangJa: "Japonais",
+      filterLanguageUnspecified: "Non précisée",
       resultsLoading: "Chargement des offres...",
       resultsError: "Erreur de chargement",
       resetFilters: "[Réinitialiser]",
@@ -126,6 +162,7 @@ document.addEventListener("DOMContentLoaded", () => {
       badgeConvention: "✓ Convention FR OK",
       badgeVisa: "🛂 Visa facilité",
       badgeRemote: "💻 Télétravail partiel",
+      badgeDurationUnspecified: "⏳ Durée non précisée",
       salaryTooltip: "Gratification indicative",
       cardCta: "Voir l'offre →",
 
@@ -227,6 +264,14 @@ document.addEventListener("DOMContentLoaded", () => {
       regionChipLatAm: "[🌎 Latin America]",
       regionChipOceania: "[🌏 Oceania]",
 
+      searchSuggestionsAria: "Search examples",
+      searchSuggestionsLabel: "TRY:",
+      suggestIR: "[International Relations]",
+      suggestSC: "[Supply Chain]",
+      suggestMarketing: "[Marketing]",
+      suggestIT: "[Software / IT]",
+      suggestFinance: "[Finance]",
+
       filterSearchLabel: "Keyword search",
       filterSearchPlaceholder: "Role, company, city (e.g. Tokyo, Casablanca...)",
       filterCountryLabel: "Target country",
@@ -238,6 +283,28 @@ document.addEventListener("DOMContentLoaded", () => {
       filterDurationShort: "2–3 months",
       filterDurationLong: "4–6 months",
       filterConventionLabel: "French internship agreement accepted only",
+      advancedFiltersTitle: "Advanced filters",
+      filterSalaryLabel: "Compensation",
+      filterSalaryAll: "All offers",
+      filterSalarySpecified: "Specified compensation only",
+      filterSalaryExcludeUnpaid: "Exclude unpaid internships",
+      filterSalaryUnspecified: "Not specified",
+      filterLevelLabel: "Study level",
+      filterLevelAll: "All levels",
+      filterLevelBachelor: "Bachelor / Undergrad",
+      filterLevelMaster: "Master / MBA / Graduate",
+      filterLevelPhd: "PhD / Doctorate",
+      filterLevelUnspecified: "Not specified",
+      filterLanguageLabel: "Mentioned language",
+      filterLanguageAll: "All languages",
+      filterLangFr: "French",
+      filterLangEn: "English",
+      filterLangDe: "German",
+      filterLangEs: "Spanish",
+      filterLangIt: "Italian",
+      filterLangNl: "Dutch",
+      filterLangJa: "Japanese",
+      filterLanguageUnspecified: "Not specified",
       resultsLoading: "Loading offers...",
       resultsError: "Loading error",
       resetFilters: "[Reset filters]",
@@ -253,6 +320,7 @@ document.addEventListener("DOMContentLoaded", () => {
       badgeConvention: "✓ French Agreement OK",
       badgeVisa: "🛂 Visa Support",
       badgeRemote: "💻 Hybrid / Remote",
+      badgeDurationUnspecified: "⏳ Duration not specified",
       salaryTooltip: "Estimated compensation",
       cardCta: "View offer →",
 
@@ -625,9 +693,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // Correspondance Domaines (clé technique FR -> affichage EN)
   const DOMAIN_EN_MAP = {
     Informatique: "IT & Tech",
+    Tech: "IT & Tech",
     "Business Development": "Business Development",
     Marketing: "Marketing",
-    Tech: "Tech",
     Design: "Design",
     "Jeux Vidéo": "Video Games",
     "Transport & Logistique": "Transport & Logistics",
@@ -682,12 +750,23 @@ document.addEventListener("DOMContentLoaded", () => {
     return cityFr;
   }
 
+  function normalizeDomainKey(domainRaw) {
+    if (!domainRaw) return "";
+    if (domainRaw === "Tech") return "Informatique";
+    if (domainRaw === "Supply Chain") return "Transport & Logistique";
+    return domainRaw;
+  }
+
   function formatDomain(domainFr) {
     if (!domainFr) return "";
+    const normalized = normalizeDomainKey(domainFr);
     if (currentLang === "en") {
-      return DOMAIN_EN_MAP[domainFr] || domainFr;
+      return DOMAIN_EN_MAP[normalized] || normalized;
     }
-    return domainFr === "Supply Chain" ? "Transport & Logistique" : domainFr;
+    if (normalized === "Informatique") {
+      return "Informatique & Tech";
+    }
+    return normalized;
   }
 
   function formatTitle(titleStr) {
@@ -897,6 +976,8 @@ document.addEventListener("DOMContentLoaded", () => {
     populateCountrySelect();
     updateDomainSelectLabels();
     syncRegionChipsVisual();
+    syncSuggestionChipsVisual();
+    updateAdvancedToggleBtn();
 
     document.querySelectorAll(".form-feedback[data-feedback-key]").forEach((el) => {
       el.textContent = t(el.dataset.feedbackKey);
@@ -1515,6 +1596,10 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
+      if (offer.domaine) {
+        offer.domaine = normalizeDomainKey(offer.domaine);
+      }
+
       if (offer.domaine && !existingDomains.has(offer.domaine)) {
         const option = document.createElement("option");
         option.value = offer.domaine;
@@ -1528,11 +1613,114 @@ document.addEventListener("DOMContentLoaded", () => {
     populateCountrySelect();
     updateDomainSelectLabels();
     syncRegionChipsVisual();
+    syncSuggestionChipsVisual();
+    updateAdvancedToggleBtn();
   }
 
   // =========================================================================
   // 6. FILTRAGE EN TEMPS RÉEL & AFFICHAGE DES CARTES
   // =========================================================================
+
+  function isDurationUnspecified(offer) {
+    return !offer.duree || /^non pr[eé]cis[eé]$/i.test(String(offer.duree).trim());
+  }
+
+  const UNPAID_OFFER_RE = /\b(unpaid|non[\s-]+remunere[es]?)\b/i;
+
+  const LEVEL_PATTERNS = {
+    bachelor: /\b(bachelors?|undergrad|undergraduate|bs\/ms|licence|l3|hbo|mbo)\b/i,
+    master: /\b(masters?|mba|ms\/phd|bs\/ms|pfe|fin\s+d\s*['’]?\s*etudes?|m1|m2)\b/i,
+    phd: /\b(phd|ph\.?d|doctorat|doctoral)\b/i,
+  };
+
+  const LANGUAGE_PATTERNS = {
+    fr: /\b(french|francais|français)\b/i,
+    en: /\b(english|anglais)\b/i,
+    de: /\b(german|allemand|deutsch|werkstudent|m\/w\/d)\b/i,
+    es: /\b(spanish|espagnol)\b/i,
+    it: /\b(italian|italien|italienische)\b/i,
+    nl: /\b(dutch|neerlandais|nederlandse|meewerkstage)\b/i,
+    ja: /\b(japanese|japonais)\b/i,
+  };
+
+  function isUnpaidOffer(offer) {
+    const haystack = normalizeText(`${offer.titre || ""} ${offer.remuneration || ""}`);
+    return UNPAID_OFFER_RE.test(haystack);
+  }
+
+  function matchesSalaryFilter(offer, salaryMode) {
+    if (!salaryMode) return true;
+    const hasRemuneration = Boolean(offer.remuneration && String(offer.remuneration).trim() !== "");
+    if (salaryMode === "specified") {
+      return hasRemuneration && !isUnpaidOffer(offer);
+    }
+    if (salaryMode === "exclude_unpaid") {
+      return !isUnpaidOffer(offer);
+    }
+    if (salaryMode === "unspecified") {
+      return !hasRemuneration && !isUnpaidOffer(offer);
+    }
+    return true;
+  }
+
+  function matchesLevel(offer, level) {
+    if (!level) return true;
+    if (level === "unspecified") {
+      const hasExplicitLevel = Array.isArray(offer.niveau)
+        ? offer.niveau.some((item) => String(item || "").trim() !== "")
+        : Boolean(offer.niveau && String(offer.niveau).trim() !== "");
+      if (hasExplicitLevel) return false;
+      return !Object.keys(LEVEL_PATTERNS).some((key) => matchesLevel(offer, key));
+    }
+    const pattern = LEVEL_PATTERNS[level];
+    if (!pattern) return true;
+    const levelRaw = Array.isArray(offer.niveau) ? offer.niveau.join(" ") : offer.niveau || "";
+    const haystack = normalizeText(`${offer.titre || ""} ${levelRaw}`);
+    return pattern.test(haystack);
+  }
+
+  function matchesLanguage(offer, lang) {
+    if (!lang) return true;
+    if (lang === "unspecified") {
+      const hasExplicitLangues = Array.isArray(offer.langues)
+        ? offer.langues.some((item) => String(item || "").trim() !== "")
+        : Boolean(offer.langues && String(offer.langues).trim() !== "");
+      if (hasExplicitLangues) return false;
+      return !Object.keys(LANGUAGE_PATTERNS).some((key) => matchesLanguage(offer, key));
+    }
+    if (
+      Array.isArray(offer.langues) &&
+      offer.langues.some((item) => normalizeText(item) === lang)
+    ) {
+      return true;
+    }
+    const pattern = LANGUAGE_PATTERNS[lang];
+    if (!pattern) return true;
+    const languesRaw = Array.isArray(offer.langues)
+      ? offer.langues.join(" ")
+      : offer.langues || "";
+    const haystack = normalizeText(`${offer.titre || ""} ${languesRaw}`);
+    return pattern.test(haystack);
+  }
+
+  function getActiveAdvancedFiltersCount() {
+    let count = 0;
+    if (salarySelect && salarySelect.value !== "") count += 1;
+    if (levelSelect && levelSelect.value !== "") count += 1;
+    if (languageSelect && languageSelect.value !== "") count += 1;
+    return count;
+  }
+
+  function updateAdvancedToggleBtn() {
+    if (!toggleAdvancedFiltersBtn || !advancedFiltersPanel) return;
+    const isOpen = !advancedFiltersPanel.hidden;
+    const activeCount = getActiveAdvancedFiltersCount();
+    const symbol = isOpen ? "−" : "+";
+    const countSuffix = activeCount > 0 ? ` (${activeCount})` : "";
+    toggleAdvancedFiltersBtn.textContent = `[${symbol} ${t("advancedFiltersTitle")}${countSuffix}]`;
+    toggleAdvancedFiltersBtn.setAttribute("aria-expanded", String(isOpen));
+    toggleAdvancedFiltersBtn.classList.toggle("has-active", activeCount > 0);
+  }
 
   function hasActiveFilters() {
     return (
@@ -1541,7 +1729,8 @@ document.addEventListener("DOMContentLoaded", () => {
       countrySelect.value !== "" ||
       domainSelect.value !== "" ||
       durationSelect.value !== "" ||
-      conventionCheckbox.checked
+      conventionCheckbox.checked ||
+      getActiveAdvancedFiltersCount() > 0
     );
   }
 
@@ -1555,6 +1744,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const selectedDomain = domainSelect.value;
     const selectedDuration = durationSelect.value;
     const onlyFrenchConvention = conventionCheckbox.checked;
+    const selectedSalary = salarySelect ? salarySelect.value : "";
+    const selectedLevel = levelSelect ? levelSelect.value : "";
+    const selectedLanguage = languageSelect ? languageSelect.value : "";
 
     const scoredOffers = [];
 
@@ -1571,18 +1763,37 @@ document.addEventListener("DOMContentLoaded", () => {
         continue;
       }
 
-      // 3. Filtre Domaine
-      if (selectedDomain && offer.domaine !== selectedDomain) {
+      // 3. Filtre Domaine (normalise "Tech" -> "Informatique")
+      if (
+        selectedDomain &&
+        normalizeDomainKey(offer.domaine) !== normalizeDomainKey(selectedDomain)
+      ) {
         continue;
       }
 
-      // 4. Filtre Durée (2-3 mois ou 4-6 mois)
-      if (selectedDuration && offer.dureeCategorie !== selectedDuration) {
+      // 4. Filtre Durée (2-3 mois ou 4-6 mois, en conservant aussi les offres à durée non précisée)
+      const durationUnspecified = isDurationUnspecified(offer);
+      if (
+        selectedDuration &&
+        offer.dureeCategorie !== selectedDuration &&
+        !durationUnspecified
+      ) {
         continue;
       }
 
       // 5. Case à cocher Convention française uniquement
       if (onlyFrenchConvention && !offer.conventionFr) {
+        continue;
+      }
+
+      // 5b. Filtres avancés (Rémunération, Niveau d'étude, Langue mentionnée)
+      if (selectedSalary && !matchesSalaryFilter(offer, selectedSalary)) {
+        continue;
+      }
+      if (selectedLevel && !matchesLevel(offer, selectedLevel)) {
+        continue;
+      }
+      if (selectedLanguage && !matchesLanguage(offer, selectedLanguage)) {
         continue;
       }
 
@@ -1603,11 +1814,23 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
-      scoredOffers.push({ offer, score });
+      const durationPriority =
+        selectedDuration && !durationUnspecified && offer.dureeCategorie === selectedDuration
+          ? 1
+          : 0;
+      scoredOffers.push({ offer, score, durationPriority });
     }
 
-    if (parsedQuery) {
-      scoredOffers.sort((a, b) => b.score - a.score);
+    if (parsedQuery || selectedDuration) {
+      scoredOffers.sort((a, b) => {
+        if (parsedQuery && b.score !== a.score) {
+          return b.score - a.score;
+        }
+        if (selectedDuration && b.durationPriority !== a.durationPriority) {
+          return b.durationPriority - a.durationPriority;
+        }
+        return 0;
+      });
     }
 
     currentFilteredOffers = scoredOffers.map((item) => item.offer);
@@ -1616,6 +1839,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     resetFiltersBtn.hidden = !hasActiveFilters();
+    updateAdvancedToggleBtn();
 
     if (withLoading) {
       clearTimeout(filterLoadingTimer);
@@ -1657,6 +1881,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function updateToolbar(count) {
     resultsCount.textContent = formatResultsCount(count);
     resetFiltersBtn.hidden = !hasActiveFilters();
+    updateAdvancedToggleBtn();
   }
 
   function getPaginationTokens(page, totalPages) {
@@ -1761,6 +1986,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const displayRemuneration = formatRemuneration(offer.remuneration);
     const displayDate = formatPubDate(offer.datePublication);
 
+    const durationUnspecified = isDurationUnspecified(offer);
+    const durationHtml = !durationUnspecified
+      ? `<span class="detail-chip detail-chip-duration">🗓️ ${escapeHtml(displayDuration)}</span>`
+      : "";
+
     const remunerationHtml =
       displayRemuneration && displayRemuneration.trim() !== ""
         ? `<span class="detail-chip detail-chip-salary" title="${escapeHtml(t("salaryTooltip"))}">💶 ${escapeHtml(displayRemuneration)}</span>`
@@ -1775,6 +2005,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (offer.teletravailPartiel) {
       badges.push(`<span class="badge badge-remote">${escapeHtml(t("badgeRemote"))}</span>`);
+    }
+    if (durationUnspecified) {
+      badges.push(
+        `<span class="badge badge-duration-unspecified">${escapeHtml(t("badgeDurationUnspecified"))}</span>`
+      );
     }
 
     const badgesHtml =
@@ -1799,7 +2034,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="detail-chip">
               ${getOfferFlagHtml(offer)}${escapeHtml(displayCity)}, ${escapeHtml(displayCountry)}
             </span>
-            <span class="detail-chip">🗓️ ${escapeHtml(displayDuration)}</span>
+            ${durationHtml}
             ${remunerationHtml}
           </div>
         </div>
@@ -1848,6 +2083,9 @@ document.addEventListener("DOMContentLoaded", () => {
       domainSelect.value ? `domaine="${domainSelect.value}"` : null,
       durationSelect.value ? `durée="${durationSelect.value}"` : null,
       conventionCheckbox.checked ? "convention_FR_uniquement=oui" : null,
+      salarySelect && salarySelect.value ? `rémunération="${salarySelect.value}"` : null,
+      levelSelect && levelSelect.value ? `niveau="${levelSelect.value}"` : null,
+      languageSelect && languageSelect.value ? `langue_offre="${languageSelect.value}"` : null,
     ].filter(Boolean);
 
     emptySearchQueryInput.value = summaryParts.join(" | ");
@@ -1856,6 +2094,20 @@ document.addEventListener("DOMContentLoaded", () => {
   function triggerFilterChange() {
     clearTimeout(searchDebounceTimer);
     applyFilters({ withLoading: true, resetPage: true });
+  }
+
+  function getSuggestionQuery(chip) {
+    return String((chip && chip.textContent) || "")
+      .replace(/^\s*\[|\]\s*$/g, "")
+      .trim();
+  }
+
+  function syncSuggestionChipsVisual() {
+    const currentNorm = normalizeText(searchInput.value);
+    suggestionChips.forEach((chip) => {
+      const chipQuery = normalizeText(getSuggestionQuery(chip));
+      chip.classList.toggle("is-active", currentNorm !== "" && currentNorm === chipQuery);
+    });
   }
 
   function resetAllFilters() {
@@ -1867,9 +2119,32 @@ document.addEventListener("DOMContentLoaded", () => {
     domainSelect.value = "";
     durationSelect.value = "";
     conventionCheckbox.checked = false;
+    if (salarySelect) salarySelect.value = "";
+    if (levelSelect) levelSelect.value = "";
+    if (languageSelect) languageSelect.value = "";
     syncRegionChipsVisual();
+    syncSuggestionChipsVisual();
+    updateAdvancedToggleBtn();
     applyFilters({ withLoading: true, resetPage: true });
   }
+
+  if (toggleAdvancedFiltersBtn && advancedFiltersPanel) {
+    toggleAdvancedFiltersBtn.addEventListener("click", () => {
+      advancedFiltersPanel.hidden = !advancedFiltersPanel.hidden;
+      updateAdvancedToggleBtn();
+    });
+  }
+
+  // Écouteurs suggestions rapides de recherche
+  suggestionChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const queryText = getSuggestionQuery(chip);
+      if (!queryText) return;
+      searchInput.value = queryText;
+      syncSuggestionChipsVisual();
+      triggerFilterChange();
+    });
+  });
 
   // Écouteurs boutons rapides de continent
   regionChips.forEach((chip) => {
@@ -1885,6 +2160,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Écouteurs sur les autres filtres
   searchInput.addEventListener("input", () => {
+    syncSuggestionChipsVisual();
     clearTimeout(searchDebounceTimer);
     searchDebounceTimer = setTimeout(() => {
       applyFilters({ withLoading: true, resetPage: true });
@@ -1894,6 +2170,9 @@ document.addEventListener("DOMContentLoaded", () => {
   domainSelect.addEventListener("change", triggerFilterChange);
   durationSelect.addEventListener("change", triggerFilterChange);
   conventionCheckbox.addEventListener("change", triggerFilterChange);
+  if (salarySelect) salarySelect.addEventListener("change", triggerFilterChange);
+  if (levelSelect) levelSelect.addEventListener("change", triggerFilterChange);
+  if (languageSelect) languageSelect.addEventListener("change", triggerFilterChange);
   resetFiltersBtn.addEventListener("click", resetAllFilters);
   emptyResetBtn.addEventListener("click", resetAllFilters);
 

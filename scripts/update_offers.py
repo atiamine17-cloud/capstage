@@ -831,16 +831,54 @@ def classify_domain(
     company_name: str = "",
 ) -> str:
     """
-    Classe le poste dans l'un des 9 domaines du site avec ordre de priorité strict :
-    Jeux Vidéo -> Design -> Transport & Logistique -> Finance -> Marketing -> Business Development -> Informatique -> Tech -> Autre
+    Classe le poste dans l'un des 8 domaines du site (Tech fusionné dans Informatique) :
+    Jeux Vidéo | Design | Finance | Marketing | Business Development | Transport & Logistique | Informatique | Autre.
+    Priorise strictement l'intitulé du poste (`title`) avant le département (`department`) afin d'éviter
+    que le secteur global d'une entreprise (ex. véhicules autonomes, livraison, tests labo) ne fausse le métier.
     """
-    role_text = f"{title} {department}".lower()
+    title_lower = (title or "").strip().lower()
+    dept_lower = (department or "").strip().lower()
+    role_text = f"{title_lower} {dept_lower}".strip()
     desc_snippet = (description or "")[:2000].lower()
     comp_lower = (company_name or "").strip().lower()
 
-    # 1. JEUX VIDÉO
+    # 0. GARDE-FOUS MÉTIERS HORS IT / LOGISTIQUE SUR LE TITRE (RH, Juridique, Chimie/Labo, BTP/Matériaux/Sécurité)
+    if re.search(
+        r"\b("
+        r"human\s+resources|\bhr\b|\brh\b|ressources\s+humaines|talent\s+acquisition|"
+        r"recruiting|recruitment|people\s+(?:associate|operations|partner|team)|"
+        r"compensation\s+&\s+benefits|learning\s+(?:and|&)\s+development|employer\s+branding"
+        r")\b",
+        title_lower,
+    ) and not re.search(r"\b(hris|workday|software|data\s+scien|machine\s+learning|developer)\b", title_lower):
+        return "Autre"
+
+    if re.search(
+        r"\b("
+        r"legal|counsel|juridique|droit|advocatuur|notarieel|paralegal|"
+        r"privacy|public\s+policy|government\s+affairs|\besg\b|sustainability"
+        r")\b",
+        title_lower,
+    ) and not re.search(r"\b(software|data\s+scien|machine\s+learning|developer)\b", title_lower):
+        return "Autre"
+
+    if re.search(
+        r"\b("
+        r"chemisch|chemische|chemie|chemical|chemistry|biolog(?:y|ical)|biochem|pharmaceut|"
+        r"electroplating|thin[- ]film|metallurg|concrete|construction|civil\s+engineer|geotech|"
+        r"environmental\s+health|\behs\b|safety\s+intern(?:ship)?|non[- ]clinical|aquatic|agronom|"
+        r"lab\s+intern|fysisch\s+laboratorium|mechanical\s+engineer|electrical\s+engineer(?:ing)?"
+        r")\b",
+        title_lower,
+    ) and not re.search(r"\b(software|data\s+scien|machine\s+learning|full[\s-]?stack|front[\s-]?end|back[\s-]?end|devops|embedded\s+software)\b", title_lower):
+        return "Autre"
+
+    # 1. JEUX VIDÉO (Titre explicite ou studio gaming hors fonctions support)
     is_corporate_non_gaming = bool(
-        re.search(r"\b(finance|accounting|tax|audit|treasury|legal|counsel|payroll|hr\b|human\s+resources)\b", role_text)
+        re.search(
+            r"\b(finance|accounting|tax|audit|treasury|legal|counsel|payroll|\bhr\b|human\s+resources|recruiting|talent\s+acquisition)\b",
+            role_text,
+        )
     )
     if comp_lower in GAMING_COMPANIES and not is_corporate_non_gaming:
         return "Jeux Vidéo"
@@ -850,117 +888,140 @@ def classify_domain(
         r"game|games|gaming|gameplay|level\s+design|unreal|unity|esports|e-sports|"
         r"3d\s+character|game\s+art|narrative\s+design|game\s+design(?:er)?|shader|vfx"
         r")\b",
-        role_text,
-    ) or re.search(
-        r"\b("
-        r"gameplay|level\s+design|unreal\s+engine|unity\s+3d|game\s+engine|"
-        r"game\s+development|esports|3d\s+character|game\s+art|narrative\s+design|video\s+games?"
-        r")\b",
-        desc_snippet,
+        title_lower,
+    ) or (
+        not re.search(r"\b(finance|accounting|tax|marketing|sales|legal|\bhr\b|supply\s+chain|logistics)\b", title_lower)
+        and re.search(
+            r"\b(gameplay|level\s+design|unreal\s+engine|unity\s+3d|game\s+engine|game\s+development|3d\s+character|game\s+art|narrative\s+design)\b",
+            desc_snippet,
+        )
     ):
         return "Jeux Vidéo"
 
-    # 2. DESIGN
-    if re.search(
+    # 2. DESIGN (Titre d'abord)
+    design_re = re.compile(
         r"\b("
         r"ui|ux|ui/ux|ux/ui|product\s+design(?:er)?|graphic\s+design(?:er)?|"
         r"brand\s+design(?:er)?|visual\s+design(?:er)?|motion(?:\s+design(?:er)?)?|"
         r"interaction\s+design(?:er)?|industrial\s+design(?:er)?|communication\s+design(?:er)?|"
-        r"design\s+system|design\s+intern|designer|figma|art\s+director|creative|3d\s+artist|illustrator"
-        r")\b",
-        role_text,
-    ):
+        r"design\s+system|design\s+intern|designer|figma|art\s+director|3d\s+artist|illustrator"
+        r")\b"
+    )
+    if design_re.search(title_lower):
         return "Design"
 
-    if not re.search(r"\b(software|engineer|engineering|developer|data|finance|accounting|sales|tax)\b", role_text):
-        if re.search(
-            r"\b(product\s+design|graphic\s+design|brand\s+design|visual\s+design|motion\s+design|art\s+director|3d\s+artist)\b",
-            desc_snippet,
-        ):
-            return "Design"
+    # 3. FINANCE (Titre d'abord — avant Transport/Opérations pour capter Treasury/Tax/Financial Operations & Trading)
+    finance_re = re.compile(
+        r"\b("
+        r"finance|financial|fp&a|accounting|accountant|comptabilit[eé]|audit|tax|fiscaal|"
+        r"treasury|actuarial|investment|investor|controller|controlling|corporate\s+development|"
+        r"quant|quantitative|trading|trader|credit|enterprise\s+risk|risk\s+management|"
+        r"wealth\s+management|asset\s+management|m&a|private\s+equity|venture\s+capital"
+        r")\b"
+    )
+    if finance_re.search(title_lower):
+        return "Finance"
 
-    # 3. TRANSPORT & LOGISTIQUE
+    # 4. MARKETING (Titre d'abord)
+    marketing_re = re.compile(
+        r"\b("
+        r"marketing|brand(?:\s+management)?|growth\s+marketing|demand\s+generation|social\s+media|"
+        r"communications?|public\s+relations|\bpr\s+intern\b|content\s+marketing|influencer|"
+        r"\bseo\b|\bsea\b|\bcrm\b|copywriter|community\s+manager|media\s+planning|consumer\s+insights"
+        r")\b"
+    )
+    if marketing_re.search(title_lower):
+        return "Marketing"
+
+    # 5. TRANSPORT & LOGISTIQUE EXPLICITE SUR LE TITRE (Supply Chain, Logistics, Procurement, Fleet/Depot/Driver Ops)
+    explicit_logistics_title_re = re.compile(
+        r"\b("
+        r"supply\s+chain|supply\s+operations|supply\s+intern|supply\s+analytics|supply\s+flights|"
+        r"logistics|logistique|transport|transportation|freight|shipping|"
+        r"fleet|depot\s+operations|driver\s+operations|rider\s+operations|courier\s+operations|delivery\s+operations|"
+        r"warehouse|fulfillment|inventory|procurement|strategic\s+sourcing|sourcing\s+intern|purchasing|achats|"
+        r"import|export|customs|douane|demand\s+planning|manufacturing\s+&\s+logistics|production\s+planning"
+        r")\b"
+    )
+    if explicit_logistics_title_re.search(title_lower):
+        return "Transport & Logistique"
+
+    # 6. INFORMATIQUE & TECH SUR LE TITRE (avant opérations génériques ou secteur de l'entreprise !)
+    it_tech_title_re = re.compile(
+        r"\b("
+        r"software|d[eé]veloppeu(?:r|se|rs)|developer(?:s)?|informatique|computer\s+science|"
+        r"front[\s-]?end|back[\s-]?end|full[\s-]?stack|web\s+dev|mobile\s+dev|\bios\b|android|"
+        r"data\s+(?:scien(?:ce|tist)|engineer(?:ing)?|analys(?:t|is|es)|analytics|integration|platform|architect|governance)|"
+        r"data\s*&\s*ia|ai\s*&\s*data|data\s+intern(?:ship)?|big\s+data|business\s+intelligence|\bbi\s+intern\b|"
+        r"machine\s+learning|deep\s+learning|\bml\b|\bai\b|\bia\b|genai|generative|agentic|\bllm\b|\bnlp\b|"
+        r"computer\s+vision|large\s+model|multimodal|sensor\s+simulation|autonomous\s+systems|robotics|"
+        r"cyber(?:security|s[eé]curit[eé])?|infosec|information\s+security|application\s+security|"
+        r"cloud\s+security|network\s+security|enterprise\s+security|product\s+security|\bsoc\b|pentest(?:ing)?|intrusion|"
+        r"cloud|devops|devsecops|mlops|\bsre\b|site\s+reliability|reliability\s+engineer|"
+        r"platform\s+engineer|infrastructure\s+(?:engineer|intern(?:ship)?)|"
+        r"systems?\s+engineer|network\s+engineer|solutions?\s+engineer|forward\s+deployed|"
+        r"firmware|embedded|hardware\s+engineer|silicon|\bfpga\b|\basics?\b|mechatronica|mechatronics|"
+        r"\bit\s+(?:intern|internship|support|service|operations|systems|infrastructure|project|specialist|solutions)\b|"
+        r"\bcto\b|qa\s+(?:engineer|intern|automation)|quality\s+assurance\s+(?:engineer|intern)|test\s+automation|software\s+test|"
+        r"technical\s+program\s+manag(?:er|ement)|\btpm\s+intern\b|research\s+scientist"
+        r")\b"
+    )
+    if it_tech_title_re.search(title_lower):
+        return "Informatique"
+
+    # Product Management Tech (exclut mode / textile / merchandising type HUGO BOSS CAMEL & MTM)
+    if re.search(
+        r"\b(product\s+manag(?:er|ement)|associate\s+product\s+manager|\bapm\s+intern\b)\b",
+        title_lower,
+    ) and not re.search(r"\b(apparel|fashion|footwear|merchandising|camel|mtm|textile|cosmetics|luxury)\b", role_text):
+        return "Informatique"
+
+    # 7. BUSINESS DEVELOPMENT SUR LE TITRE
+    bizdev_re = re.compile(
+        r"\b("
+        r"business\s+development|\bbizdev\b|sales|\bbdr\b|\bsdr\b|account\s+executive|"
+        r"account\s+develop(?:ment|er)|account\s+manag(?:er|ement)|partnerships?|commercial|"
+        r"customer\s+success|revenue|go[- ]to[- ]market|\bgtm\b"
+        r")\b"
+    )
+    if bizdev_re.search(title_lower):
+        return "Business Development"
+
+    # 8. OPÉRATIONS TERRAIN / LOGISTIQUE SUR LE TITRE (hors People/HR/Legal/IT/Product/Technical/Security/Marketing/Sales Ops)
     is_non_logistics_ops = bool(
         re.search(
-            r"\b(people\s+operations|hr\s+operations|legal\s+operations|revenue\s+operations|sales\s+operations|marketing\s+operations|security\s+operations|it\s+operations|devsecops|mlops)\b",
+            r"\b("
+            r"people\s+operations|hr\s+operations|legal\s+operations|revenue\s+operations|"
+            r"sales\s+operations|marketing\s+operations|security\s+operations|it\s+operations|"
+            r"technical\s+operations|product\s+operations|business\s+operations|clinical\s+operations|"
+            r"devsecops|mlops"
+            r")\b",
             role_text,
         )
     )
     if not is_non_logistics_ops and re.search(
-        r"\b("
-        r"supply\s+chain|logistics|logistique|transport|transportation|freight|shipping|"
-        r"fleet|warehouse|procurement|sourcing|operations|fulfillment|inventory|"
-        r"manufacturing|aviation|aerospace|maritime|mobility|import|export|demand\s+planning"
-        r")\b",
-        role_text,
+        r"\b(operations\s+intern|intern\s*[-–,:]\s*operations|operations,\s*project|city\s+operations|field\s+operations|global\s+operations|manufacturing\s+engineer)\b",
+        title_lower,
     ):
         return "Transport & Logistique"
 
-    if not re.search(r"\b(finance|accounting|tax|marketing|legal|people|hr)\b", role_text) and re.search(
-        r"\b("
-        r"supply\s+chain|freight\s+forwarding|fleet\s+management|warehouse\s+operations|"
-        r"maritime|aviation|urban\s+mobility|autonomous\s+vehicles?|autonomous\s+driving|last[- ]mile\s+delivery"
-        r")\b",
-        desc_snippet,
-    ):
-        return "Transport & Logistique"
-
-    # 4. FINANCE
-    if re.search(
-        r"\b(finance|financial|fp&a|accounting|accountant|audit|tax|treasury|actuarial|investment|controller|corporate\s+development|quant|trading)\b",
-        role_text,
-    ):
-        return "Finance"
-
-    # 5. MARKETING
-    if re.search(
-        r"\b(marketing|brand|growth\s+marketing|social\s+media|communications|communication|public\s+relations|content\s+marketing|seo|crm|events|copywriter|community)\b",
-        role_text,
-    ):
-        return "Marketing"
-
-    # 6. BUSINESS DEVELOPMENT
-    if re.search(
-        r"\b(business\s+development|sales|\bbdr\b|\bsdr\b|account\s+executive|partnerships|commercial|account\s+management|customer\s+success|revenue|go-to-market|\bgtm\b)\b",
-        role_text,
-    ):
-        return "Business Development"
-
-    # 7. INFORMATIQUE
-    if re.search(
-        r"\b("
-        r"software|"
-        r"developer(?:s)?|d[eé]veloppeu(?:r|se|rs)|"
-        r"informatique|"
-        r"engineer(?:ing|s)?|"
-        r"data|"
-        r"ai|"
-        r"machine\s+learning|"
-        r"cyber(?:security|s[eé]curit[eé])?|"
-        r"security|"
-        r"cloud|"
-        r"devops|"
-        r"front[\s-]?end|back[\s-]?end|full[\s-]?stack|"
-        r"web|"
-        r"it|"
-        r"(?<!non[- ])tech|"
-        r"qa|"
-        r"testing|"
-        r"systems?|"
-        r"networks?|networking"
-        r")\b",
-        role_text,
-        re.IGNORECASE,
-    ):
-        return "Informatique"
-
-    # 8. TECH (Produit, Hardware, Robotique, Recherche hors mots-clés Informatique directs)
-    if re.search(
-        r"\b(ml|sre|mobile|ios|android|product\s+manag(?:er|ement)|research\s+scientist|hardware|robotics)\b",
-        role_text,
-        re.IGNORECASE,
-    ):
-        return "Tech"
+    # 9. FALLBACK SECONDAIRE SUR LE DÉPARTEMENT (uniquement si le titre était générique)
+    if dept_lower:
+        if design_re.search(dept_lower):
+            return "Design"
+        if finance_re.search(dept_lower):
+            return "Finance"
+        if marketing_re.search(dept_lower):
+            return "Marketing"
+        if bizdev_re.search(dept_lower):
+            return "Business Development"
+        if explicit_logistics_title_re.search(dept_lower):
+            return "Transport & Logistique"
+        if re.search(
+            r"\b(software\s+engineering|data\s+science|machine\s+learning|artificial\s+intelligence|cybersecurity|information\s+technology|cloud\s+infrastructure)\b",
+            dept_lower,
+        ):
+            return "Informatique"
 
     return "Autre"
 
@@ -1976,15 +2037,12 @@ def main() -> int:
         if isinstance(old_offer, dict) and is_adzuna_offer(old_offer) and is_internship_title(str(old_offer.get("titre") or "")):
             copied = dict(old_offer)
             copied["source"] = "adzuna"
-            if copied.get("domaine") in {"Tech", "Autre", "", None}:
-                reclassified = classify_domain(
-                    str(copied.get("titre") or ""),
-                    "",
-                    "",
-                    str(copied.get("entreprise") or ""),
-                )
-                if reclassified != "Autre":
-                    copied["domaine"] = reclassified
+            copied["domaine"] = classify_domain(
+                str(copied.get("titre") or ""),
+                "",
+                "",
+                str(copied.get("entreprise") or ""),
+            )
             cached_adzuna_offers.append(copied)
 
     companies = load_json_list(COMPANIES_PATH)
@@ -2100,6 +2158,8 @@ def main() -> int:
 
         if offer.get("domaine") == "Supply Chain":
             offer["domaine"] = "Transport & Logistique"
+        elif offer.get("domaine") == "Tech":
+            offer["domaine"] = "Informatique"
 
         if not offer.get("region"):
             offer["region"] = get_region_for_country(str(offer.get("pays") or ""))
@@ -2167,7 +2227,6 @@ def main() -> int:
     print("  RÉPARTITION PAR DOMAINE :")
     for dom_name in [
         "Informatique",
-        "Tech",
         "Transport & Logistique",
         "Jeux Vidéo",
         "Design",
