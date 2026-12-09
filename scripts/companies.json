@@ -134,5 +134,11 @@
   { "name": "Dovetail", "ats": "ashby", "slug": "dovetail" },
   { "name": "SiteMinder", "ats": "ashby", "slug": "siteminder" },
   { "name": "Xero", "ats": "ashby", "slug": "xero" },
-  { "name": "Jane Street", "ats": "greenhouse", "slug": "janestreet" }
+  { "name": "Jane Street", "ats": "greenhouse", "slug": "janestreet" },
+  { "name": "Alten", "ats": "smartrecruiters", "slug": "Alten" },
+  { "name": "Forvis Mazars", "ats": "smartrecruiters", "slug": "mazars" },
+  { "name": "GiveDirectly", "ats": "greenhouse", "slug": "givedirectly" },
+  { "name": "Burn Manufacturing", "ats": "smartrecruiters", "slug": "burnmanufacturing" },
+  { "name": "Apollo Agriculture", "ats": "lever", "slug": "apolloagriculture" },
+  { "name": "OfferZen", "ats": "greenhouse", "slug": "offerzen" }
 ]

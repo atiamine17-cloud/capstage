@@ -84,11 +84,11 @@ ADZUNA_INTERN_TITLE_RE = re.compile(
 UNAMBIGUOUS_INTERN_RE = re.compile(
     r"(?:\b("
     r"intern|interns|internship|internships|"
-    r"stagiaire|pfe|"
+    r"stagiaire|pfe|stage\s+pfe|projet\s+de\s+fin\s+d['’]?\s*[eé]tudes|"
     r"co-op|coop|"
     r"working\s+student|werkstudent|werkstudentin|praktikum|praktikant(?:in)?|pflichtpraktikum|"
-    r"student\s+worker|graduate\s+intern|"
-    r"vacationer|vacation\s+student|summer\s+clerk(?:ship)?|student\s+placement|"
+    r"student\s+worker|student\s+intern|graduate\s+intern|"
+    r"vacationer|vacation\s+student|vacation\s+work|learnership|summer\s+clerk(?:ship)?|student\s+placement|"
     r"becario|becaria|prácticas|practicas|estágio|estagio|tirocinio|tirocinante|afstudeerstage|meewerkstage"
     r")\b|インターン|인턴)",
     re.IGNORECASE,
@@ -98,11 +98,11 @@ UNAMBIGUOUS_INTERN_RE = re.compile(
 INTERN_TITLE_POSITIVE_RE = re.compile(
     r"(?:\b("
     r"intern|interns|internship|internships|"
-    r"stage|stagiaire|pfe|"
+    r"stage|stagiaire|pfe|stage\s+pfe|projet\s+de\s+fin\s+d['’]?\s*[eé]tudes|"
     r"co-op|coop|"
     r"working\s+student|werkstudent|werkstudentin|praktikum|praktikant(?:in)?|pflichtpraktikum|"
-    r"student\s+worker|graduate\s+intern|"
-    r"vacationer|vacation\s+student|summer\s+clerk(?:ship)?|student\s+placement|"
+    r"student\s+worker|student\s+intern|graduate\s+intern|"
+    r"vacationer|vacation\s+student|vacation\s+work|learnership|summer\s+clerk(?:ship)?|student\s+placement|"
     r"becario|becaria|prácticas|practicas|estágio|estagio|tirocinio|tirocinante|afstudeerstage|meewerkstage"
     r")\b|インターン|인턴)",
     re.IGNORECASE,
@@ -199,6 +199,12 @@ COUNTRY_FLAGS: dict[str, str] = {
     "Burkina Faso": "🇧🇫",
     "Éthiopie": "🇪🇹",
     "Zambie": "🇿🇲",
+    "RD Congo": "🇨🇩",
+    "Botswana": "🇧🇼",
+    "Namibie": "🇳🇦",
+    "Mozambique": "🇲🇿",
+    "Angola": "🇦🇴",
+    "Zimbabwe": "🇿🇼",
     # Europe
     "Royaume-Uni": "🇬🇧",
     "Espagne": "🇪🇸",
@@ -277,6 +283,12 @@ COUNTRY_REGIONS: dict[str, str] = {
     "Burkina Faso": "Afrique",
     "Éthiopie": "Afrique",
     "Zambie": "Afrique",
+    "RD Congo": "Afrique",
+    "Botswana": "Afrique",
+    "Namibie": "Afrique",
+    "Mozambique": "Afrique",
+    "Angola": "Afrique",
+    "Zimbabwe": "Afrique",
     # Europe
     "Royaume-Uni": "Europe",
     "Espagne": "Europe",
@@ -356,6 +368,12 @@ ISO_COUNTRY_MAP: dict[str, str] = {
     "bf": "Burkina Faso",
     "et": "Éthiopie",
     "zm": "Zambie",
+    "cd": "RD Congo",
+    "bw": "Botswana",
+    "na": "Namibie",
+    "mz": "Mozambique",
+    "ao": "Angola",
+    "zw": "Zimbabwe",
     # Europe (hors FR)
     "gb": "Royaume-Uni",
     "uk": "Royaume-Uni",
@@ -415,6 +433,7 @@ CONVENTION_FRIENDLY_COUNTRIES = {
     "Suisse",
     "Maroc",
     "Tunisie",
+    "Algérie",
     "Sénégal",
     "Côte d'Ivoire",
 }
@@ -487,39 +506,79 @@ KNOWN_CITIES: list[tuple[re.Pattern[str], str, str]] = [
     # --- AFRIQUE ---
     # Maroc
     (re.compile(r"\bcasablanca\b|\bcasa\s+nearshore\b|\bsidi\s+maarouf\b", re.I), "Casablanca", "Maroc"),
-    (re.compile(r"\brabat\b|\bsalé\b|\btechnopolis\b", re.I), "Rabat", "Maroc"),
+    (re.compile(r"\brabat\b|\bsal[eé]\b|\btechnopolis\b", re.I), "Rabat", "Maroc"),
     (re.compile(r"\btangier\b|\btanger\b", re.I), "Tanger", "Maroc"),
     (re.compile(r"\bmarrakech\b|\bmarrakesh\b", re.I), "Marrakech", "Maroc"),
     (re.compile(r"\bf[eè]s\b|\bfez\b", re.I), "Fès", "Maroc"),
     (re.compile(r"\boujda\b", re.I), "Oujda", "Maroc"),
     (re.compile(r"\bagadir\b", re.I), "Agadir", "Maroc"),
     (re.compile(r"\bt[eé]touan\b", re.I), "Tétouan", "Maroc"),
+    (re.compile(r"\bbenguerir\b|\bben\s+guerir\b", re.I), "Benguerir", "Maroc"),
+    (re.compile(r"\bmohammedia\b", re.I), "Mohammedia", "Maroc"),
+    (re.compile(r"\bkenitra\b|\bk[eé]nitra\b", re.I), "Kénitra", "Maroc"),
     # Afrique du Sud
-    (re.compile(r"\bcape\s+town\b|\ble\s+cap\b|\bstellenbosch\b|\bcentury\s+city\b", re.I), "Le Cap", "Afrique du Sud"),
-    (re.compile(r"\bjohannesburg\b|\bsandton\b|\bmidrand\b|\brosebank\b|\bbryanston\b", re.I), "Johannesburg", "Afrique du Sud"),
+    (re.compile(r"\bcape\s+town\b|\ble\s+cap\b|\bstellenbosch\b|\bcentury\s+city\b|\bbellville\b|\bwestern\s+cape\b", re.I), "Le Cap", "Afrique du Sud"),
+    (re.compile(r"\bjohannesburg\b|\bsandton\b|\bmidrand\b|\brosebank\b|\bbryanston\b|\bgauteng\b", re.I), "Johannesburg", "Afrique du Sud"),
     (re.compile(r"\bpretoria\b|\bcenturion\b", re.I), "Pretoria", "Afrique du Sud"),
-    (re.compile(r"\bdurban\b|\bumhlanga\b", re.I), "Durban", "Afrique du Sud"),
-    # Afrique de l'Ouest, de l'Est, Australe & du Nord
-    (re.compile(r"\bdakar\b", re.I), "Dakar", "Sénégal"),
-    (re.compile(r"\babidjan\b|\bcocody\b", re.I), "Abidjan", "Côte d'Ivoire"),
+    (re.compile(r"\bdurban\b|\bumhlanga\b|\bpietermaritzburg\b|\bkwazulu[- ]natal\b", re.I), "Durban", "Afrique du Sud"),
+    (re.compile(r"\bgqeberha\b|\bport\s+elizabeth\b|\beastern\s+cape\b", re.I), "Gqeberha", "Afrique du Sud"),
+    # Afrique de l'Ouest, du Centre, de l'Est, Australe & Océan Indien
+    (re.compile(r"\bdakar\b|\bdiamniadio\b", re.I), "Dakar", "Sénégal"),
+    (re.compile(r"\babidjan\b|\bcocody\b|\bplateau,\s*abidjan\b|\babidjan,\s*plateau\b", re.I), "Abidjan", "Côte d'Ivoire"),
     (re.compile(r"\bnairobi\b|\bwestlands\b", re.I), "Nairobi", "Kenya"),
+    (re.compile(r"\bmombasa\b", re.I), "Mombasa", "Kenya"),
     (re.compile(r"\blagos\b|\bvictoria\s+island\b|\bikoyi\b|\blekki\b", re.I), "Lagos", "Nigeria"),
     (re.compile(r"\babuja\b", re.I), "Abuja", "Nigeria"),
-    (re.compile(r"\bcairo\b|\ble\s+caire\b|\bgiza\b|\bnew\s+cairo\b|\bmaadi\b|\bsmart\s+village\b", re.I), "Le Caire", "Égypte"),
+    (re.compile(r"\bcairo\b|\ble\s+caire\b|\bgiza\b|\bnew\s+cairo\b|\bmaadi\b|\bsmart\s+village\b|\b6th\s+of\s+october\b|\bnasr\s+city\b", re.I), "Le Caire", "Égypte"),
     (re.compile(r"\balexandria\b|\balexandrie\b", re.I), "Alexandrie", "Égypte"),
-    (re.compile(r"\btunis\b|\bariana\b|\bsfax\b|\bsousse\b|\bberges\s+du\s+lac\b", re.I), "Tunis", "Tunisie"),
+    (re.compile(r"\btunis\b|\bariana\b|\bsfax\b|\bsousse\b|\bben\s+arous\b|\bmonastir\b|\bberges\s+du\s+lac\b|\blac\s*[12]\b", re.I), "Tunis", "Tunisie"),
     (re.compile(r"\baccra\b", re.I), "Accra", "Ghana"),
     (re.compile(r"\bkigali\b", re.I), "Kigali", "Rwanda"),
-    (re.compile(r"\bkampala\b", re.I), "Kampala", "Ouganda"),
+    (re.compile(r"\bkampala\b|\bentebbe\b", re.I), "Kampala", "Ouganda"),
     (re.compile(r"\bdar\s+es\s+salaam\b", re.I), "Dar es Salaam", "Tanzanie"),
     (re.compile(r"\blusaka\b", re.I), "Lusaka", "Zambie"),
-    (re.compile(r"\bdouala\b|\byaound[eé]\b", re.I), "Douala", "Cameroun"),
-    (re.compile(r"\balgiers\b|\balger\b", re.I), "Alger", "Algérie"),
+    (re.compile(r"\bdouala\b", re.I), "Douala", "Cameroun"),
+    (re.compile(r"\byaound[eé]\b", re.I), "Yaoundé", "Cameroun"),
+    (re.compile(r"\bkinshasa\b", re.I), "Kinshasa", "RD Congo"),
+    (re.compile(r"\bgaborone\b", re.I), "Gaborone", "Botswana"),
+    (re.compile(r"\bwindhoek\b", re.I), "Windhoek", "Namibie"),
+    (re.compile(r"\bmaputo\b", re.I), "Maputo", "Mozambique"),
+    (re.compile(r"\bluanda\b", re.I), "Luanda", "Angola"),
+    (re.compile(r"\bharare\b", re.I), "Harare", "Zimbabwe"),
+    # Algérie
+    (
+        re.compile(
+            r"\balgiers\b|\balger\b|\bbab\s+ezzouar\b|\bhydra\b|\bch[eé]raga\b|"
+            r"\bbir\s+mourad\s+ra[iï]s\b|\bbirkhadem\b|\bkouba\b|\bdar\s+el\s+be[iï]da\b|"
+            r"\brouiba\b|\bel\s+harrach\b|\bd[eé]ly\s+ibrahim\b|\bel\s+biar\b|\bel\s+achour\b|"
+            r"\bdraria\b|\bbouzareah\b|\bel\s+mouradia\b|\bsidi\s+m['’]hamed\b",
+            re.I,
+        ),
+        "Alger",
+        "Algérie",
+    ),
+    (re.compile(r"\boran\b", re.I), "Oran", "Algérie"),
+    (re.compile(r"\bconstantine\b", re.I), "Constantine", "Algérie"),
+    (re.compile(r"\bannaba\b", re.I), "Annaba", "Algérie"),
+    (re.compile(r"\bb[eé]ja[iï]a\b", re.I), "Béjaïa", "Algérie"),
+    (re.compile(r"\btizi\s+ouzou\b", re.I), "Tizi Ouzou", "Algérie"),
+    (re.compile(r"\bs[eé]tif\b", re.I), "Sétif", "Algérie"),
+    (re.compile(r"\bblida\b", re.I), "Blida", "Algérie"),
+    (re.compile(r"\btlemcen\b", re.I), "Tlemcen", "Algérie"),
+    (re.compile(r"\bhassi\s+messaoud\b", re.I), "Hassi Messaoud", "Algérie"),
+    (re.compile(r"\bskikda\b", re.I), "Skikda", "Algérie"),
+    (re.compile(r"\bsidi\s+bel\s+abb[eè]s\b", re.I), "Sidi Bel Abbès", "Algérie"),
+    (re.compile(r"\bmostaganem\b", re.I), "Mostaganem", "Algérie"),
+    (re.compile(r"\bboumerd[eè]s\b", re.I), "Boumerdès", "Algérie"),
+    (re.compile(r"\btipaza\b", re.I), "Tipaza", "Algérie"),
+    (re.compile(r"\bbatna\b", re.I), "Batna", "Algérie"),
+    (re.compile(r"\bbiskra\b", re.I), "Biskra", "Algérie"),
+    (re.compile(r"\bouargla\b", re.I), "Ouargla", "Algérie"),
     (re.compile(r"\bcotonou\b", re.I), "Cotonou", "Bénin"),
     (re.compile(r"\blom[eé]\b", re.I), "Lomé", "Togo"),
     (re.compile(r"\bbamako\b", re.I), "Bamako", "Mali"),
     (re.compile(r"\bouagadougou\b", re.I), "Ouagadougou", "Burkina Faso"),
-    (re.compile(r"\baddis\s+ababa\b", re.I), "Addis-Abeba", "Éthiopie"),
+    (re.compile(r"\baddis\s+ababa\b|\baddis[- ]abeba\b", re.I), "Addis-Abeba", "Éthiopie"),
     (re.compile(r"\bport\s+louis\b|\beb[eè]ne\b|\bcybercity\b", re.I), "Port-Louis", "Maurice"),
 
     # --- EUROPE ---
@@ -648,6 +707,12 @@ COUNTRY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bburkina\s+faso\b", re.I), "Burkina Faso"),
     (re.compile(r"\b(ethiopia|éthiopie)\b", re.I), "Éthiopie"),
     (re.compile(r"\b(zambia|zambie)\b", re.I), "Zambie"),
+    (re.compile(r"\b(dr\s*congo|drc|democratic\s+republic\s+of\s+(?:the\s+)?congo|rdc)\b", re.I), "RD Congo"),
+    (re.compile(r"\bbotswana\b", re.I), "Botswana"),
+    (re.compile(r"\b(namibia|namibie)\b", re.I), "Namibie"),
+    (re.compile(r"\bmozambique\b", re.I), "Mozambique"),
+    (re.compile(r"\bangola\b", re.I), "Angola"),
+    (re.compile(r"\bzimbabwe\b", re.I), "Zimbabwe"),
     # Europe
     (re.compile(r"\b(united\s+kingdom|great\s+britain|england|scotland|\buk\b)\b", re.I), "Royaume-Uni"),
     (re.compile(r"\b(spain|españa|espagne)\b", re.I), "Espagne"),
@@ -1860,90 +1925,335 @@ def fetch_adzuna_all() -> tuple[list[tuple[dict[str, Any], float]], bool]:
 
     for idx, cc in enumerate(ADZUNA_COUNTRIES):
         endpoint = f"https://api.adzuna.com/v1/api/jobs/{cc}/search/1"
-        params = {
-            "app_id": app_id,
-            "app_key": app_key,
-            "title_only": "internship",
-            "results_per_page": ADZUNA_RESULTS_PER_PAGE,
-            "sort_by": "date",
-            "content-type": "application/json",
-        }
+        title_queries = ["intern", "vacation", "learnership"] if cc == "za" else ["internship"]
+        seen_za_ids: set[str] = set()
+        country_count = 0
 
-        try:
-            resp = requests.get(endpoint, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT_SEC)
-            resp.raise_for_status()
-            jobs = resp.json().get("results") or []
+        for q_idx, title_term in enumerate(title_queries):
+            if cc == "za" and q_idx > 0 and country_count >= 10:
+                break
 
-            country_count = 0
-            for job in jobs:
-                title = strip_html(job.get("title") or "")
-                contract_hint = f"{job.get('contract_type') or ''} {job.get('contract_time') or ''}".strip()
-                if not is_internship_title(title, contract_hint):
-                    continue
+            params = {
+                "app_id": app_id,
+                "app_key": app_key,
+                "title_only": title_term,
+                "results_per_page": ADZUNA_RESULTS_PER_PAGE,
+                "sort_by": "date",
+                "content-type": "application/json",
+            }
 
-                company_name = strip_html(((job.get("company") or {}).get("display_name") or "")).strip()
-                redirect_url = str(job.get("redirect_url") or "").strip()
-                job_id = str(job.get("id") or "").strip()
-                if not company_name or not redirect_url or not job_id:
-                    continue
+            try:
+                resp = requests.get(endpoint, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT_SEC)
+                resp.raise_for_status()
+                jobs = resp.json().get("results") or []
 
-                loc_raw = str((job.get("location") or {}).get("display_name") or "").strip()
-                parsed_loc = parse_foreign_location(loc_raw, iso_country=cc)
-                if not parsed_loc:
-                    continue
+                query_kept = 0
+                for job in jobs:
+                    title = strip_html(job.get("title") or "")
+                    contract_hint = f"{job.get('contract_type') or ''} {job.get('contract_time') or ''}".strip()
+                    if not is_internship_title(title, contract_hint):
+                        continue
 
-                ville, pays, drapeau, region = parsed_loc
-                description = strip_html(job.get("description") or "")
-                cat_label = str((job.get("category") or {}).get("label") or "")
+                    company_name = strip_html(((job.get("company") or {}).get("display_name") or "")).strip()
+                    redirect_url = str(job.get("redirect_url") or "").strip()
+                    job_id = str(job.get("id") or "").strip()
+                    if not company_name or not redirect_url or not job_id:
+                        continue
+                    if job_id in seen_za_ids:
+                        continue
 
-                domaine = classify_domain(title, cat_label, description, company_name)
-                duree_cat, duree = extract_duration(title, description, pays)
-                remuneration = extract_remuneration(description)
-                conv_fr, visa_ok, remote_ok = detect_badges(title, loc_raw, description, pays)
-                date_label, sort_ts = format_publication_date(job.get("created"))
+                    loc_raw = str((job.get("location") or {}).get("display_name") or "").strip()
+                    parsed_loc = parse_foreign_location(loc_raw, iso_country=cc)
+                    if not parsed_loc and cc == "za":
+                        fallback_city = loc_raw.split(",")[0].strip() if loc_raw else "Afrique du Sud"
+                        parsed_loc = (
+                            fallback_city or "Afrique du Sud",
+                            "Afrique du Sud",
+                            COUNTRY_FLAGS["Afrique du Sud"],
+                            "Afrique",
+                        )
+                    if not parsed_loc:
+                        continue
 
-                offer = {
-                    "id": f"adz-{cc}-{job_id}",
-                    "source": "adzuna",
-                    "titre": title,
-                    "entreprise": company_name,
-                    "ville": ville,
-                    "pays": pays,
-                    "region": region,
-                    "drapeau": drapeau,
-                    "domaine": domaine,
-                    "dureeCategorie": duree_cat,
-                    "duree": duree,
-                    "remuneration": remuneration,
-                    "conventionFr": conv_fr,
-                    "visaFacilite": visa_ok,
-                    "teletravailPartiel": remote_ok,
-                    "datePublication": date_label,
-                    "url": redirect_url,
-                }
-                results.append((offer, sort_ts))
-                country_count += 1
+                    ville, pays, drapeau, region = parsed_loc
+                    description = strip_html(job.get("description") or "")
+                    cat_label = str((job.get("category") or {}).get("label") or "")
 
-            print(f"  [Adzuna] {cc} -> HTTP {resp.status_code} ({country_count} offres)")
-        except requests.HTTPError as exc:
-            had_error = True
-            status = exc.response.status_code if exc.response is not None else "?"
-            quota_tag = " [QUOTA / RATE LIMIT]" if status == 429 else ""
-            body = ""
-            if exc.response is not None and exc.response.text:
-                body = re.sub(r"\s+", " ", exc.response.text).strip()[:250]
-            print(f"  [Adzuna] {cc} -> HTTP {status}{quota_tag} (0 offres) — détail : {body or 'aucun détail'}")
-        except requests.RequestException as exc:
-            had_error = True
-            err_msg = str(exc).replace(app_id, "***").replace(app_key, "***")
-            print(f"  [Adzuna] {cc} -> ERREUR RÉSEAU — {type(exc).__name__}: {err_msg}")
-        except Exception as exc:  # noqa: BLE001
-            had_error = True
-            err_msg = str(exc).replace(app_id, "***").replace(app_key, "***")
-            print(f"  [Adzuna] {cc} -> ERREUR — {type(exc).__name__}: {err_msg}")
+                    domaine = classify_domain(title, cat_label, description, company_name)
+                    duree_cat, duree = extract_duration(title, description, pays)
+                    remuneration = extract_remuneration(description)
+                    conv_fr, visa_ok, remote_ok = detect_badges(title, loc_raw, description, pays)
+                    date_label, sort_ts = format_publication_date(job.get("created"))
+
+                    offer = {
+                        "id": f"adz-{cc}-{job_id}",
+                        "source": "adzuna",
+                        "titre": title,
+                        "entreprise": company_name,
+                        "ville": ville,
+                        "pays": pays,
+                        "region": region,
+                        "drapeau": drapeau,
+                        "domaine": domaine,
+                        "dureeCategorie": duree_cat,
+                        "duree": duree,
+                        "remuneration": remuneration,
+                        "conventionFr": conv_fr,
+                        "visaFacilite": visa_ok,
+                        "teletravailPartiel": remote_ok,
+                        "datePublication": date_label,
+                        "url": redirect_url,
+                    }
+                    seen_za_ids.add(job_id)
+                    results.append((offer, sort_ts))
+                    country_count += 1
+                    query_kept += 1
+
+                print(f"  [Adzuna] {cc} ({title_term}) -> HTTP {resp.status_code} ({query_kept} offres)")
+            except requests.HTTPError as exc:
+                had_error = True
+                status = exc.response.status_code if exc.response is not None else "?"
+                quota_tag = " [QUOTA / RATE LIMIT]" if status == 429 else ""
+                body = ""
+                if exc.response is not None and exc.response.text:
+                    body = re.sub(r"\s+", " ", exc.response.text).strip()[:250]
+                print(
+                    f"  [Adzuna] {cc} ({title_term}) -> HTTP {status}{quota_tag} (0 offres) — détail : {body or 'aucun détail'}"
+                )
+            except requests.RequestException as exc:
+                had_error = True
+                err_msg = str(exc).replace(app_id, "***").replace(app_key, "***")
+                print(f"  [Adzuna] {cc} ({title_term}) -> ERREUR RÉSEAU — {type(exc).__name__}: {err_msg}")
+            except Exception as exc:  # noqa: BLE001
+                had_error = True
+                err_msg = str(exc).replace(app_id, "***").replace(app_key, "***")
+                print(f"  [Adzuna] {cc} ({title_term}) -> ERREUR — {type(exc).__name__}: {err_msg}")
+
+            if cc == "za" and q_idx < len(title_queries) - 1 and country_count < 10:
+                time.sleep(ADZUNA_SLEEP_SEC)
 
         if idx < len(ADZUNA_COUNTRIES) - 1:
             time.sleep(ADZUNA_SLEEP_SEC)
+
+    return results, had_error
+
+
+def is_emploitic_offer(offer: dict[str, Any]) -> bool:
+    """Identifie une offre provenant d'Emploitic (Algérie) via sa source, son URL ou son ID."""
+    source = str(offer.get("source") or "").strip().lower()
+    url = str(offer.get("url") or "").lower()
+    offer_id = str(offer.get("id") or "").lower()
+    return source == "emploitic" or "emploitic.com" in url or offer_id.startswith("dz-emp-")
+
+
+EMPLOITIC_STAGE_TITLE_RE = re.compile(
+    r"\b(?:stage|stagiaires?|stagaires?|pfe|projet\s+de\s+fin\s+d['’]?[eé]tudes|"
+    r"fin\s+d['’]?[eé]tudes|interns?|internship)\b",
+    re.I,
+)
+EMPLOITIC_SENIOR_LEVEL_RE = re.compile(
+    r"confirm[eé]|exp[eé]riment[eé]|cadre\s+dirigeant|manager|responsable\s+d[eé]partement",
+    re.I,
+)
+EMPLOITIC_NEXT_DATA_RE = re.compile(
+    r'<script[^>]+id=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>',
+    re.S | re.I,
+)
+
+
+def fetch_emploitic_algeria() -> tuple[list[tuple[dict[str, Any], float]], bool]:
+    """
+    Collecte les offres de stages et PFE en Algérie sur Emploitic via le JSON SSR
+    embarqué dans __NEXT_DATA__ (sans dépendance BeautifulSoup).
+    Retourne (offres_avec_ts, had_error).
+    """
+    base_url = "https://emploitic.com"
+    queries = ["q-stage", "q-pfe", "q-stagiaire"]
+    max_pages_per_query = 3
+    timeout_pair = (4, 8)
+    browser_headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
+    }
+
+    print("\n[Emploitic DZ] Collecte des stages / PFE en Algérie...")
+    results: list[tuple[dict[str, Any], float]] = []
+    seen_item_ids: set[str] = set()
+    had_error = False
+
+    for query in queries:
+        query_kept = 0
+        page = 1
+        while page <= max_pages_per_query:
+            page_url = f"{base_url}/offres-d-emploi/{query}" + (f"?page={page}" if page > 1 else "")
+            try:
+                resp = requests.get(page_url, headers=browser_headers, timeout=timeout_pair)
+                resp.raise_for_status()
+                html_text = resp.text or ""
+
+                match = EMPLOITIC_NEXT_DATA_RE.search(html_text)
+                if not match:
+                    had_error = True
+                    print(f"  [Emploitic DZ] {query} p{page} -> __NEXT_DATA__ introuvable (HTTP {resp.status_code})")
+                    break
+
+                payload = json.loads(match.group(1))
+                page_props = ((payload.get("props") or {}).get("pageProps") or {})
+                items = page_props.get("data") or []
+                total_pages = int(page_props.get("totalPages") or 1)
+
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    item_id = str(item.get("id") or "").strip()
+                    alias = str(item.get("alias") or "").strip()
+                    title = strip_html(item.get("title") or "").strip()
+                    if not item_id or not alias or not title or item_id in seen_item_ids:
+                        continue
+
+                    contract_labels = [
+                        str(c.get("label") or "").strip()
+                        for c in (item.get("contractType") or [])
+                        if isinstance(c, dict) and c.get("label")
+                    ]
+                    level_labels = [
+                        str(lv.get("label") or "").strip()
+                        for lv in (item.get("jobLevel") or [])
+                        if isinstance(lv, dict) and lv.get("label")
+                    ]
+                    contract_text = " ".join(contract_labels)
+                    level_text = " ".join(level_labels)
+
+                    # Exclure strictement les CDI et les postes "interne" (Auditeur interne, Commercial interne, etc.)
+                    if re.search(r"\bcdi\b", contract_text, re.I):
+                        continue
+                    if re.search(r"\binterne\b", title, re.I):
+                        continue
+                    if INTERN_TITLE_NEGATIVE_RE.search(title):
+                        continue
+
+                    title_is_stage = bool(
+                        is_internship_title(title, contract_text)
+                        or EMPLOITIC_STAGE_TITLE_RE.search(title)
+                    )
+                    meta_is_stage = bool(
+                        re.search(r"\bstage\b", contract_text, re.I)
+                        or re.search(r"\bstagiaire\b", level_text, re.I)
+                    )
+                    if not title_is_stage and not meta_is_stage:
+                        continue
+                    if EMPLOITIC_SENIOR_LEVEL_RE.search(level_text) and not title_is_stage:
+                        continue
+
+                    # Résolution de l'URL canonique exacte depuis le HTML de la page
+                    href_match = re.search(
+                        r'href="(/(?:entreprises/[^"/]+/)?offres-d-emploi/[^"]*' + re.escape(alias) + r')"',
+                        html_text,
+                    )
+                    offer_url = (
+                        f"{base_url}{href_match.group(1)}"
+                        if href_match
+                        else f"{base_url}/offres-d-emploi/{alias}"
+                    )
+
+                    # Localisation Algérie normalisée
+                    loc_list = [loc for loc in (item.get("location") or []) if isinstance(loc, dict)]
+                    loc_label = ", ".join(
+                        str(loc.get("label") or "").strip()
+                        for loc in loc_list
+                        if loc.get("label")
+                    )
+                    parsed_loc = parse_foreign_location(loc_label, iso_country="dz") if loc_label else None
+                    if parsed_loc and parsed_loc[1] == "Algérie":
+                        ville, pays, drapeau, region = parsed_loc
+                    else:
+                        meta_city = ""
+                        if loc_list:
+                            meta_fr = str(((loc_list[0].get("metadata") or {}).get("name:fr") or "")).strip()
+                            if meta_fr and meta_fr.lower() not in {"algérie", "algeria"}:
+                                meta_city = meta_fr
+                            elif loc_label:
+                                first_part = loc_label.split(",")[0].strip()
+                                if first_part and first_part.lower() not in {"algérie", "algeria"}:
+                                    meta_city = first_part
+                        ville = meta_city or "Alger"
+                        pays = "Algérie"
+                        drapeau = COUNTRY_FLAGS["Algérie"]
+                        region = "Afrique"
+
+                    company_obj = item.get("company") if isinstance(item.get("company"), dict) else {}
+                    sector_label = str(((company_obj.get("sector") or {}).get("label") or "")).strip()
+                    raw_company_name = str(company_obj.get("name") or "").strip()
+                    if item.get("isAnonymous") or not raw_company_name:
+                        company_name = (
+                            f"Entreprise confidentielle ({sector_label})"
+                            if sector_label
+                            else "Entreprise confidentielle (Emploitic)"
+                        )
+                    else:
+                        company_name = raw_company_name
+
+                    description = strip_html(item.get("description") or "")
+                    domaine = classify_domain(title, sector_label, description, company_name)
+                    if domaine == "Tech":
+                        domaine = "Informatique"
+
+                    duree_cat, duree = extract_duration(title, description, pays)
+                    remuneration = extract_remuneration(f"{title} {description}")
+                    work_mode = str(item.get("workMode") or "").strip().lower()
+                    workplace_hint = (
+                        "remote" if work_mode == "remote" else ("hybrid" if work_mode == "hybrid" else "")
+                    )
+                    conv_fr, visa_ok, remote_ok = detect_badges(
+                        title, loc_label, description, pays, workplace_hint
+                    )
+                    date_label, sort_ts = format_publication_date(item.get("publishedAt"))
+
+                    offer = {
+                        "id": f"dz-emp-{item_id[:12]}",
+                        "source": "emploitic",
+                        "titre": title,
+                        "entreprise": company_name,
+                        "ville": ville,
+                        "pays": pays,
+                        "region": region,
+                        "drapeau": drapeau,
+                        "domaine": domaine,
+                        "dureeCategorie": duree_cat,
+                        "duree": duree,
+                        "remuneration": remuneration,
+                        "conventionFr": conv_fr,
+                        "visaFacilite": visa_ok,
+                        "teletravailPartiel": remote_ok or work_mode in {"remote", "hybrid"},
+                        "datePublication": date_label,
+                        "url": offer_url,
+                    }
+                    seen_item_ids.add(item_id)
+                    results.append((offer, sort_ts))
+                    query_kept += 1
+
+                if page >= total_pages:
+                    break
+                page += 1
+            except requests.HTTPError as exc:
+                had_error = True
+                status = exc.response.status_code if exc.response is not None else "?"
+                print(f"  [Emploitic DZ] {query} p{page} -> HTTP {status}")
+                break
+            except (requests.RequestException, json.JSONDecodeError, ValueError) as exc:
+                had_error = True
+                print(f"  [Emploitic DZ] {query} p{page} -> erreur : {type(exc).__name__}: {exc}")
+                break
+            except Exception as exc:  # noqa: BLE001
+                had_error = True
+                print(f"  [Emploitic DZ] {query} p{page} -> erreur inattendue : {type(exc).__name__}: {exc}")
+                break
+
+        print(f"  [Emploitic DZ] {query} -> {query_kept} stage(s) retenu(s)")
 
     return results, had_error
 
@@ -2116,24 +2426,43 @@ def main() -> int:
 
     existing_offers = load_json_list(OUTPUT_OFFERS_PATH)
     cached_adzuna_offers: list[dict[str, Any]] = []
+    cached_emploitic_offers: list[dict[str, Any]] = []
     for old_offer in existing_offers:
-        if isinstance(old_offer, dict) and is_adzuna_offer(old_offer) and is_internship_title(str(old_offer.get("titre") or "")):
+        if not isinstance(old_offer, dict):
+            continue
+        old_title = str(old_offer.get("titre") or "")
+        if is_adzuna_offer(old_offer) and is_internship_title(old_title):
             copied = dict(old_offer)
             copied["source"] = "adzuna"
             copied["domaine"] = classify_domain(
-                str(copied.get("titre") or ""),
+                old_title,
                 "",
                 "",
                 str(copied.get("entreprise") or ""),
             )
             cached_adzuna_offers.append(copied)
+        elif is_emploitic_offer(old_offer) and (
+            is_internship_title(old_title) or EMPLOITIC_STAGE_TITLE_RE.search(old_title)
+        ):
+            copied = dict(old_offer)
+            copied["source"] = "emploitic"
+            copied["domaine"] = classify_domain(
+                old_title,
+                "",
+                "",
+                str(copied.get("entreprise") or ""),
+            )
+            if copied["domaine"] == "Tech":
+                copied["domaine"] = "Informatique"
+            cached_emploitic_offers.append(copied)
 
     companies = load_json_list(COMPANIES_PATH)
     manual_offers = load_json_list(MANUAL_OFFERS_PATH)
 
     print(
         f"[CapStage] {len(companies)} entreprises configurées | {len(manual_offers)} offre(s) manuelle(s) "
-        f"| {len(cached_adzuna_offers)} offre(s) Adzuna en cache"
+        f"| {len(cached_adzuna_offers)} offre(s) Adzuna en cache "
+        f"| {len(cached_emploitic_offers)} offre(s) Emploitic DZ en cache"
     )
 
     scraped_with_ts: list[tuple[dict[str, Any], float]] = []
@@ -2191,6 +2520,16 @@ def main() -> int:
             else:
                 print(f"  [WARN] {name:<18} ({ats}:{slug}) erreur inattendue : {exc}")
 
+    # Collecte dédiée Algérie (Emploitic) avec repli cache en cas d'indisponibilité temporaire
+    emploitic_with_ts, emploitic_had_error = fetch_emploitic_algeria()
+    use_cached_emploitic = False
+    if (emploitic_had_error or len(emploitic_with_ts) == 0) and cached_emploitic_offers:
+        use_cached_emploitic = True
+        print(
+            f"[Emploitic DZ] Erreur ou 0 offre reçue — réinjection de "
+            f"{len(cached_emploitic_offers)} ancienne(s) offre(s) Emploitic conservée(s)."
+        )
+
     # Collecte complémentaire Adzuna (lundi/jeudi ou FORCE_ADZUNA=1), sinon conservation du cache
     refresh_adzuna, adzuna_reason = should_refresh_adzuna()
     adzuna_with_ts: list[tuple[dict[str, Any], float]] = []
@@ -2213,18 +2552,21 @@ def main() -> int:
             f"conservation de {len(cached_adzuna_offers)} offre(s) Adzuna existante(s)."
         )
 
-    # Tri des offres ATS et Adzuna séparément puis déduplication avec priorité :
-    # Manuelles > ATS directs > Adzuna, puis tri chronologique global des offres automatiques.
+    # Tri des offres ATS, Emploitic et Adzuna séparément puis déduplication avec priorité :
+    # Manuelles > ATS directs > Emploitic DZ > Adzuna, puis tri chronologique global des offres automatiques.
     scraped_with_ts.sort(key=lambda item: item[1], reverse=True)
+    emploitic_with_ts.sort(key=lambda item: item[1], reverse=True)
     adzuna_with_ts.sort(key=lambda item: item[1], reverse=True)
 
     merged_manual: list[dict[str, Any]] = []
     merged_auto_with_ts: list[tuple[dict[str, Any], float]] = []
+    merged_cached_emploitic: list[dict[str, Any]] = []
     merged_cached_adzuna: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     seen_urls: set[str] = set()
     seen_signatures: set[tuple[str, str, str]] = set()
     ats_kept_count = 0
+    emploitic_kept_count = 0
     adzuna_kept_count = 0
 
     def register_offer(offer: dict[str, Any]) -> bool:
@@ -2261,12 +2603,23 @@ def main() -> int:
             merged_auto_with_ts.append((offer, sort_ts))
             ats_kept_count += 1
 
+    for offer, sort_ts in emploitic_with_ts:
+        if register_offer(offer):
+            merged_auto_with_ts.append((offer, sort_ts))
+            emploitic_kept_count += 1
+
     for offer, sort_ts in adzuna_with_ts:
         if register_offer(offer):
             merged_auto_with_ts.append((offer, sort_ts))
             adzuna_kept_count += 1
 
     merged_auto_with_ts.sort(key=lambda item: item[1], reverse=True)
+
+    if use_cached_emploitic:
+        for cached_offer in cached_emploitic_offers:
+            if register_offer(cached_offer):
+                merged_cached_emploitic.append(cached_offer)
+                emploitic_kept_count += 1
 
     if use_cached_adzuna:
         for cached_offer in cached_adzuna_offers:
@@ -2277,6 +2630,7 @@ def main() -> int:
     merged_offers = [
         *merged_manual,
         *(offer for offer, _ in merged_auto_with_ts),
+        *merged_cached_emploitic,
         *merged_cached_adzuna,
     ]
 
@@ -2290,6 +2644,7 @@ def main() -> int:
     print("=" * 72)
     print(f"  • Entreprises ATS scannées         : {success_boards}/{len(companies)}")
     print(f"  • Offres ATS retenues              : {ats_kept_count}")
+    print(f"  • Offres Emploitic DZ retenues     : {emploitic_kept_count}")
     print(f"  • Offres Adzuna retenues           : {adzuna_kept_count}")
     print(f"  • Offres manuelles fusionnées      : {len(merged_manual)}")
     print(f"  • Total final après déduplication  : {len(merged_offers)}")
