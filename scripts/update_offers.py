@@ -65,8 +65,8 @@ DEAD_URL_PATH_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Configuration Adzuna (API gratuite PME / Startups — max 25 appels/mois & 5 appels/min)
-ADZUNA_COUNTRIES: list[str] = ["gb", "us", "de"]
+# Configuration Adzuna (API gratuite PME / Startups — rafraîchissement lundi/jeudi + cache 7j/7)
+ADZUNA_COUNTRIES: list[str] = ["gb", "us", "de", "au", "za"]
 ADZUNA_RESULTS_PER_PAGE = 50
 ADZUNA_SLEEP_SEC = 13
 
@@ -80,28 +80,31 @@ ADZUNA_INTERN_TITLE_RE = re.compile(
 # =============================================================================
 
 # Termes de stage non ambigus (toutes langues hors mot isolé "stage", sensible à l'anglais)
+# Note : les termes CJK/Hangul (インターン, 인턴) sont placés hors \b...\b car les caractères adjacents sont aussi \w en Unicode.
 UNAMBIGUOUS_INTERN_RE = re.compile(
-    r"\b("
+    r"(?:\b("
     r"intern|interns|internship|internships|"
     r"stagiaire|pfe|"
     r"co-op|coop|"
     r"working\s+student|werkstudent|werkstudentin|praktikum|praktikant(?:in)?|pflichtpraktikum|"
     r"student\s+worker|graduate\s+intern|"
+    r"vacationer|vacation\s+student|summer\s+clerk(?:ship)?|student\s+placement|"
     r"becario|becaria|prácticas|practicas|estágio|estagio|tirocinio|tirocinante|afstudeerstage|meewerkstage"
-    r")\b",
+    r")\b|インターン|인턴)",
     re.IGNORECASE,
 )
 
-# Doit contenir un vrai terme de stage (avec limites de mots \b pour exclure "Internal" ou "International")
+# Doit contenir un vrai terme de stage (avec limites de mots \b sur l'alphabet latin pour exclure "Internal" ou "International")
 INTERN_TITLE_POSITIVE_RE = re.compile(
-    r"\b("
+    r"(?:\b("
     r"intern|interns|internship|internships|"
     r"stage|stagiaire|pfe|"
     r"co-op|coop|"
     r"working\s+student|werkstudent|werkstudentin|praktikum|praktikant(?:in)?|pflichtpraktikum|"
     r"student\s+worker|graduate\s+intern|"
+    r"vacationer|vacation\s+student|summer\s+clerk(?:ship)?|student\s+placement|"
     r"becario|becaria|prácticas|practicas|estágio|estagio|tirocinio|tirocinante|afstudeerstage|meewerkstage"
-    r")\b",
+    r")\b|インターン|인턴)",
     re.IGNORECASE,
 )
 
@@ -195,6 +198,7 @@ COUNTRY_FLAGS: dict[str, str] = {
     "Mali": "🇲🇱",
     "Burkina Faso": "🇧🇫",
     "Éthiopie": "🇪🇹",
+    "Zambie": "🇿🇲",
     # Europe
     "Royaume-Uni": "🇬🇧",
     "Espagne": "🇪🇸",
@@ -272,6 +276,7 @@ COUNTRY_REGIONS: dict[str, str] = {
     "Mali": "Afrique",
     "Burkina Faso": "Afrique",
     "Éthiopie": "Afrique",
+    "Zambie": "Afrique",
     # Europe
     "Royaume-Uni": "Europe",
     "Espagne": "Europe",
@@ -350,6 +355,7 @@ ISO_COUNTRY_MAP: dict[str, str] = {
     "ml": "Mali",
     "bf": "Burkina Faso",
     "et": "Éthiopie",
+    "zm": "Zambie",
     # Europe (hors FR)
     "gb": "Royaume-Uni",
     "uk": "Royaume-Uni",
@@ -427,16 +433,20 @@ KNOWN_CITIES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\bsuzhou\b", re.I), "Suzhou", "Chine"),
     (re.compile(r"\bnanjing\b", re.I), "Nanjing", "Chine"),
     # Japon
-    (re.compile(r"\btokyo\b", re.I), "Tokyo", "Japon"),
-    (re.compile(r"\bosaka\b", re.I), "Osaka", "Japon"),
-    (re.compile(r"\bkyoto\b", re.I), "Kyoto", "Japon"),
-    (re.compile(r"\byokohama\b", re.I), "Yokohama", "Japon"),
-    (re.compile(r"\bfukuoka\b", re.I), "Fukuoka", "Japon"),
-    (re.compile(r"\bnagoya\b", re.I), "Nagoya", "Japon"),
+    (re.compile(r"\btokyo\b|\bshibuya\b|\bminato(?:-ku)?\b|\broppongi\b|\bshinjuku\b|\bchiyoda(?:-ku)?\b|\bshinagawa\b|\bmeguro\b|東京|渋谷|港区|六本木|新宿", re.I), "Tokyo", "Japon"),
+    (re.compile(r"\bosaka\b|大阪", re.I), "Osaka", "Japon"),
+    (re.compile(r"\bkyoto\b|京都", re.I), "Kyoto", "Japon"),
+    (re.compile(r"\byokohama\b|\bkanagawa\b|横浜|神奈川", re.I), "Yokohama", "Japon"),
+    (re.compile(r"\bfukuoka\b|福岡", re.I), "Fukuoka", "Japon"),
+    (re.compile(r"\bsapporo\b|札幌", re.I), "Sapporo", "Japon"),
+    (re.compile(r"\bnagoya\b|名古屋", re.I), "Nagoya", "Japon"),
     # Corée du Sud
-    (re.compile(r"\bseoul\b|\bséoul\b", re.I), "Séoul", "Corée du Sud"),
-    (re.compile(r"\bbusan\b", re.I), "Busan", "Corée du Sud"),
-    (re.compile(r"\bpangyo\b|\bseongnam\b", re.I), "Pangyo", "Corée du Sud"),
+    (re.compile(r"\bseoul\b|\bséoul\b|\bgangnam(?:-gu)?\b|서울|강남", re.I), "Séoul", "Corée du Sud"),
+    (re.compile(r"\bpangyo\b|판교", re.I), "Pangyo", "Corée du Sud"),
+    (re.compile(r"\bseongnam\b|성남", re.I), "Seongnam", "Corée du Sud"),
+    (re.compile(r"\bbusan\b|부산", re.I), "Busan", "Corée du Sud"),
+    (re.compile(r"\bincheon\b|인천", re.I), "Incheon", "Corée du Sud"),
+    (re.compile(r"\bdaejeon\b|대전", re.I), "Daejeon", "Corée du Sud"),
     # Vietnam
     (re.compile(r"\bho\s+chi\s+minh\b|\bhcmc\b|\bsaigon\b", re.I), "Hô Chi Minh-Ville", "Vietnam"),
     (re.compile(r"\bhanoi\b|\bhanoï\b|\bha\s+noi\b", re.I), "Hanoï", "Vietnam"),
@@ -476,7 +486,7 @@ KNOWN_CITIES: list[tuple[re.Pattern[str], str, str]] = [
 
     # --- AFRIQUE ---
     # Maroc
-    (re.compile(r"\bcasablanca\b", re.I), "Casablanca", "Maroc"),
+    (re.compile(r"\bcasablanca\b|\bcasa\s+nearshore\b|\bsidi\s+maarouf\b", re.I), "Casablanca", "Maroc"),
     (re.compile(r"\brabat\b|\bsalé\b|\btechnopolis\b", re.I), "Rabat", "Maroc"),
     (re.compile(r"\btangier\b|\btanger\b", re.I), "Tanger", "Maroc"),
     (re.compile(r"\bmarrakech\b|\bmarrakesh\b", re.I), "Marrakech", "Maroc"),
@@ -485,23 +495,24 @@ KNOWN_CITIES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\bagadir\b", re.I), "Agadir", "Maroc"),
     (re.compile(r"\bt[eé]touan\b", re.I), "Tétouan", "Maroc"),
     # Afrique du Sud
-    (re.compile(r"\bcape\s+town\b|\ble\s+cap\b|\bstellenbosch\b", re.I), "Le Cap", "Afrique du Sud"),
-    (re.compile(r"\bjohannesburg\b|\bsandton\b|\bmidrand\b", re.I), "Johannesburg", "Afrique du Sud"),
-    (re.compile(r"\bpretoria\b", re.I), "Pretoria", "Afrique du Sud"),
-    (re.compile(r"\bdurban\b", re.I), "Durban", "Afrique du Sud"),
-    # Afrique de l'Ouest, de l'Est & du Nord
+    (re.compile(r"\bcape\s+town\b|\ble\s+cap\b|\bstellenbosch\b|\bcentury\s+city\b", re.I), "Le Cap", "Afrique du Sud"),
+    (re.compile(r"\bjohannesburg\b|\bsandton\b|\bmidrand\b|\brosebank\b|\bbryanston\b", re.I), "Johannesburg", "Afrique du Sud"),
+    (re.compile(r"\bpretoria\b|\bcenturion\b", re.I), "Pretoria", "Afrique du Sud"),
+    (re.compile(r"\bdurban\b|\bumhlanga\b", re.I), "Durban", "Afrique du Sud"),
+    # Afrique de l'Ouest, de l'Est, Australe & du Nord
     (re.compile(r"\bdakar\b", re.I), "Dakar", "Sénégal"),
-    (re.compile(r"\babidjan\b", re.I), "Abidjan", "Côte d'Ivoire"),
-    (re.compile(r"\bnairobi\b", re.I), "Nairobi", "Kenya"),
-    (re.compile(r"\blagos\b", re.I), "Lagos", "Nigeria"),
+    (re.compile(r"\babidjan\b|\bcocody\b", re.I), "Abidjan", "Côte d'Ivoire"),
+    (re.compile(r"\bnairobi\b|\bwestlands\b", re.I), "Nairobi", "Kenya"),
+    (re.compile(r"\blagos\b|\bvictoria\s+island\b|\bikoyi\b|\blekki\b", re.I), "Lagos", "Nigeria"),
     (re.compile(r"\babuja\b", re.I), "Abuja", "Nigeria"),
-    (re.compile(r"\bcairo\b|\ble\s+caire\b|\bgiza\b", re.I), "Le Caire", "Égypte"),
+    (re.compile(r"\bcairo\b|\ble\s+caire\b|\bgiza\b|\bnew\s+cairo\b|\bmaadi\b|\bsmart\s+village\b", re.I), "Le Caire", "Égypte"),
     (re.compile(r"\balexandria\b|\balexandrie\b", re.I), "Alexandrie", "Égypte"),
-    (re.compile(r"\btunis\b|\bariana\b|\bsfax\b|\bsousse\b", re.I), "Tunis", "Tunisie"),
+    (re.compile(r"\btunis\b|\bariana\b|\bsfax\b|\bsousse\b|\bberges\s+du\s+lac\b", re.I), "Tunis", "Tunisie"),
     (re.compile(r"\baccra\b", re.I), "Accra", "Ghana"),
     (re.compile(r"\bkigali\b", re.I), "Kigali", "Rwanda"),
     (re.compile(r"\bkampala\b", re.I), "Kampala", "Ouganda"),
     (re.compile(r"\bdar\s+es\s+salaam\b", re.I), "Dar es Salaam", "Tanzanie"),
+    (re.compile(r"\blusaka\b", re.I), "Lusaka", "Zambie"),
     (re.compile(r"\bdouala\b|\byaound[eé]\b", re.I), "Douala", "Cameroun"),
     (re.compile(r"\balgiers\b|\balger\b", re.I), "Alger", "Algérie"),
     (re.compile(r"\bcotonou\b", re.I), "Cotonou", "Bénin"),
@@ -509,7 +520,7 @@ KNOWN_CITIES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\bbamako\b", re.I), "Bamako", "Mali"),
     (re.compile(r"\bouagadougou\b", re.I), "Ouagadougou", "Burkina Faso"),
     (re.compile(r"\baddis\s+ababa\b", re.I), "Addis-Abeba", "Éthiopie"),
-    (re.compile(r"\bport\s+louis\b|\beb[eè]ne\b", re.I), "Port-Louis", "Maurice"),
+    (re.compile(r"\bport\s+louis\b|\beb[eè]ne\b|\bcybercity\b", re.I), "Port-Louis", "Maurice"),
 
     # --- EUROPE ---
     (re.compile(r"\blondon\b|\blondres\b", re.I), "Londres", "Royaume-Uni"),
@@ -587,17 +598,20 @@ KNOWN_CITIES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\bbuenos\s+aires\b", re.I), "Buenos Aires", "Argentine"),
     (re.compile(r"\bbogot[aá]\b", re.I), "Bogota", "Colombie"),
     (re.compile(r"\bsantiago\b", re.I), "Santiago", "Chili"),
-    (re.compile(r"\bsydney\b", re.I), "Sydney", "Australie"),
-    (re.compile(r"\bmelbourne\b", re.I), "Melbourne", "Australie"),
+    (re.compile(r"\bsydney\b|\bsurry\s+hills\b|\bpyrmont\b|\bparramatta\b", re.I), "Sydney", "Australie"),
+    (re.compile(r"\bmelbourne\b|\bcremorne\b|\bdocklands\b", re.I), "Melbourne", "Australie"),
     (re.compile(r"\bbrisbane\b", re.I), "Brisbane", "Australie"),
+    (re.compile(r"\bperth\b", re.I), "Perth", "Australie"),
+    (re.compile(r"\badelaide\b", re.I), "Adelaide", "Australie"),
+    (re.compile(r"\bcanberra\b", re.I), "Canberra", "Australie"),
     (re.compile(r"\bauckland\b", re.I), "Auckland", "Nouvelle-Zélande"),
 ]
 
 COUNTRY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     # Asie & Moyen-Orient
     (re.compile(r"\b(china|chine|prc)\b", re.I), "Chine"),
-    (re.compile(r"\b(japan|japon)\b", re.I), "Japon"),
-    (re.compile(r"\b(south\s+korea|republic\s+of\s+korea|korea|corée)\b", re.I), "Corée du Sud"),
+    (re.compile(r"\b(japan|japon)\b|日本", re.I), "Japon"),
+    (re.compile(r"\b(south\s+korea|republic\s+of\s+korea|korea|corée)\b|대한민국|한국", re.I), "Corée du Sud"),
     (re.compile(r"\b(vietnam|viet\s+nam)\b", re.I), "Vietnam"),
     (re.compile(r"\b(thailand|thaïlande|thailande)\b", re.I), "Thaïlande"),
     (re.compile(r"\b(singapore|singapour)\b", re.I), "Singapour"),
@@ -633,6 +647,7 @@ COUNTRY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bmali\b", re.I), "Mali"),
     (re.compile(r"\bburkina\s+faso\b", re.I), "Burkina Faso"),
     (re.compile(r"\b(ethiopia|éthiopie)\b", re.I), "Éthiopie"),
+    (re.compile(r"\b(zambia|zambie)\b", re.I), "Zambie"),
     # Europe
     (re.compile(r"\b(united\s+kingdom|great\s+britain|england|scotland|\buk\b)\b", re.I), "Royaume-Uni"),
     (re.compile(r"\b(spain|españa|espagne)\b", re.I), "Espagne"),
@@ -655,7 +670,20 @@ COUNTRY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(hungary|hongrie)\b", re.I), "Hongrie"),
     (re.compile(r"\b(greece|grèce)\b", re.I), "Grèce"),
     (re.compile(r"\b(bulgaria|bulgarie)\b", re.I), "Bulgarie"),
-    # Amériques & Océanie
+    # Océanie (placé avant les codes d'États US à 2 lettres pour que "WA 6008" ou "WA, Australia" soit bien classé en Australie)
+    (
+        re.compile(
+            r"\b(australia|australie|new\s+south\s+wales|queensland|western\s+australia|south\s+australia|australian\s+capital\s+territory|anz)\b"
+            r"|(?:,\s*|\b)(?-i:NSW|VIC|QLD)\b"
+            r"|\b(?:AU|AUS|Australia)\s*[-–,/]\s*(?:WA|SA)\b"
+            r"|\b(?:WA|SA)\s*[-–,/]\s*(?:AU|AUS|Australia)\b"
+            r"|\bWA\s+6\d{3}\b|\bSA\s+5\d{3}\b",
+            re.I,
+        ),
+        "Australie",
+    ),
+    (re.compile(r"\b(new\s+zealand|nouvelle-zélande)\b", re.I), "Nouvelle-Zélande"),
+    # Amériques
     (re.compile(r"\b(united\s+states|usa|u\.s\.a\.|u\.s\.)\b", re.I), "États-Unis"),
     (re.compile(r",\s*(CA|NY|MA|TX|WA|IL|FL|GA|CO|PA|VA|DC|NC|NJ|OH|MI|OR|UT|MD|AZ|MN)\b"), "États-Unis"),
     (re.compile(r"\bcanada\b|,\s*(ON|QC|BC|AB)\b", re.I), "Canada"),
@@ -664,8 +692,6 @@ COUNTRY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(argentina|argentine)\b", re.I), "Argentine"),
     (re.compile(r"\b(colombia|colombie)\b", re.I), "Colombie"),
     (re.compile(r"\b(chile|chili)\b", re.I), "Chili"),
-    (re.compile(r"\b(australia|australie)\b", re.I), "Australie"),
-    (re.compile(r"\b(new\s+zealand|nouvelle-zélande)\b", re.I), "Nouvelle-Zélande"),
 ]
 
 # Studios de jeux vidéo : leurs stages techniques/créatifs remontent prioritairement en "Jeux Vidéo"
@@ -816,9 +842,9 @@ def parse_foreign_location(raw_location: str, iso_country: str = "") -> tuple[st
     if not parsed_candidates:
         return None
 
-    # Priorité aux bureaux Asie / Afrique / Moyen-Orient lorsqu'une offre est multi-sites
+    # Priorité aux bureaux Asie / Afrique / Océanie / Moyen-Orient lorsqu'une offre est multi-sites
     for cand in parsed_candidates:
-        if cand[3] in {"Asie", "Afrique", "Moyen-Orient"}:
+        if cand[3] in {"Asie", "Afrique", "Océanie", "Moyen-Orient"}:
             return cand
 
     return parsed_candidates[0]
@@ -1417,7 +1443,7 @@ def fetch_smartrecruiters(company: dict[str, str]) -> list[tuple[dict[str, Any],
     base_url = f"https://api.smartrecruiters.com/v1/companies/{slug}/postings"
 
     raw_by_id: dict[str, dict[str, Any]] = {}
-    for idx, query_term in enumerate(("intern", "stage", "stagiaire", "pfe")):
+    for idx, query_term in enumerate(("intern", "stage", "stagiaire", "pfe", "vacationer")):
         resp = requests.get(
             base_url,
             params={"q": query_term, "limit": 100},
@@ -1550,15 +1576,72 @@ def fetch_smartrecruiters(company: dict[str, str]) -> list[tuple[dict[str, Any],
     return enriched
 
 
+WORKABLE_HEADERS = {
+    "User-Agent": LINKCHECK_HEADERS["User-Agent"],
+    "Accept": "application/json, text/plain, */*",
+    "Referer": "https://apply.workable.com/",
+}
+
+
+def _fetch_workable_v3_jobs(slug: str) -> list[dict[str, Any]]:
+    """Fallback sur l'endpoint public Workable v3 lorsque le widget v1 renvoie HTTP 429."""
+    v3_url = f"https://apply.workable.com/api/v3/accounts/{slug}/jobs"
+    normalized_jobs: list[dict[str, Any]] = []
+    next_token: str | None = None
+
+    for _ in range(20):
+        payload: dict[str, Any] = {
+            "query": "",
+            "location": [],
+            "department": [],
+            "worktype": [],
+            "remote": [],
+        }
+        if next_token:
+            payload["token"] = next_token
+
+        r_v3 = requests.post(v3_url, json=payload, headers=WORKABLE_HEADERS, timeout=ATS_NEW_TIMEOUT_SEC)
+        r_v3.raise_for_status()
+        data = r_v3.json() or {}
+        for item in data.get("results") or []:
+            loc = item.get("location") or {}
+            dept_raw = item.get("department")
+            dept_str = " ".join(str(x) for x in dept_raw) if isinstance(dept_raw, list) else str(dept_raw or "")
+            shortcode = str(item.get("shortcode") or "").strip()
+            normalized_jobs.append(
+                {
+                    "title": item.get("title") or "",
+                    "shortcode": shortcode,
+                    "employment_type": item.get("type") or "",
+                    "telecommuting": bool(item.get("remote")) or item.get("workplace") in {"remote", "hybrid"},
+                    "department": dept_str,
+                    "url": f"https://apply.workable.com/j/{shortcode}" if shortcode else "",
+                    "published_on": item.get("published") or "",
+                    "country": loc.get("country") or "",
+                    "city": loc.get("city") or "",
+                    "state": loc.get("region") or "",
+                    "locations": item.get("locations") or [],
+                }
+            )
+        next_token = data.get("nextPage")
+        if not next_token:
+            break
+
+    return normalized_jobs
+
+
 def fetch_workable(company: dict[str, str]) -> list[tuple[dict[str, Any], float]]:
-    """Interroge l'API publique Workable (widget v1) et filtre les stages hors France."""
+    """Interroge l'API publique Workable (widget v1 avec bascule v3 anti-429) et filtre les stages hors France."""
     slug = company["slug"]
     company_name = company["name"]
     url = f"https://apply.workable.com/api/v1/widget/accounts/{slug}"
 
     resp = requests.get(url, headers=HEADERS, timeout=ATS_NEW_TIMEOUT_SEC)
-    resp.raise_for_status()
-    jobs = (resp.json() or {}).get("jobs") or []
+    if resp.status_code == 429:
+        jobs = _fetch_workable_v3_jobs(slug)
+    else:
+        resp.raise_for_status()
+        jobs = (resp.json() or {}).get("jobs") or []
 
     results: list[tuple[dict[str, Any], float]] = []
     for job in jobs:
@@ -1872,10 +1955,10 @@ def fetch_adzuna_all() -> tuple[list[tuple[dict[str, Any], float]], bool]:
 REGION_PRIORITY_SCORE: dict[str, int] = {
     "Asie": 3,
     "Afrique": 3,
+    "Océanie": 3,
     "Moyen-Orient": 2,
     "Europe": 1,
     "Amérique Latine": 1,
-    "Océanie": 1,
     "Amérique du Nord": 0,
 }
 
