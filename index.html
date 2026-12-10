@@ -66,7 +66,7 @@
 
       <nav class="navbar-actions">
         <a href="#offres-db" class="nav-link hide-mobile" data-i18n="navOffers">[OFFRES]</a>
-        <a href="#comment-ca-marche" class="nav-link hide-mobile" data-i18n="navReadme">[README.TXT]</a>
+        <a href="#comment-ca-marche" class="nav-link hide-mobile" data-i18n="navReadme">[À PROPOS]</a>
 
         <!-- Sélecteur de langue Rétro OS [FR | EN] -->
         <button
@@ -79,7 +79,7 @@
         </button>
 
         <button type="button" class="btn btn-primary btn-sm" id="openModalBtn">
-          <span data-i18n="navAlerts">[ALERTES.MSG]</span>
+          <span data-i18n="navAlerts">[ALERTES EMAIL]</span>
         </button>
       </nav>
     </div>
@@ -89,13 +89,34 @@
     <!-- ======================== FENÊTRE HERO ======================== -->
     <section class="hero">
       <div class="container">
-        <div class="os-window hero-window">
-          <div class="window-titlebar" aria-hidden="true">
-            <span class="window-title" data-i18n="heroWinTitle">🌐 welcome_capstage.exe</span>
+        <div class="os-window hero-window" id="heroWindow">
+          <div class="window-titlebar" id="heroTitlebar">
+            <span class="window-title">
+              <span data-i18n="heroWinTitle">🌐 welcome_capstage.exe</span>
+              <span class="hero-collapsed-hint" data-i18n="heroCollapsedHint">[cliquer pour rouvrir]</span>
+            </span>
             <div class="window-controls">
-              <span class="win-btn">_</span>
-              <span class="win-btn">□</span>
-              <span class="win-btn win-btn-close">×</span>
+              <button
+                type="button"
+                class="win-btn"
+                id="minimizeHeroBtn"
+                aria-label="Réduire la fenêtre d'accueil"
+                data-i18n-aria="heroMinimizeAria"
+              >_</button>
+              <button
+                type="button"
+                class="win-btn"
+                id="expandHeroBtn"
+                aria-label="Agrandir la fenêtre d'accueil"
+                data-i18n-aria="heroExpandAria"
+              >□</button>
+              <button
+                type="button"
+                class="win-btn win-btn-close"
+                id="closeHeroBtn"
+                aria-label="Fermer la fenêtre d'accueil"
+                data-i18n-aria="heroCloseAria"
+              >×</button>
             </div>
           </div>
 
@@ -160,7 +181,7 @@
               <button type="button" class="suggestion-chip" data-i18n="suggestFinance">[Finance]</button>
             </div>
 
-            <!-- Ligne 1 : Recherche par mot-clé + Filtres principaux -->
+            <!-- Ligne 1 : Recherche par mot-clé + Filtres principaux (repliables sur mobile) -->
             <div class="filters-grid">
               <!-- Mot-clé -->
               <div class="filter-field filter-search">
@@ -180,63 +201,122 @@
                 </div>
               </div>
 
-              <!-- Pays -->
-              <div class="filter-field">
-                <label for="countrySelect" class="filter-label" data-i18n="filterCountryLabel">Pays cible</label>
-                <select id="countrySelect">
-                  <option value="" data-i18n="filterCountryAll">Tous les pays</option>
-                </select>
-              </div>
+              <!-- Bouton filtres secondaires (visible uniquement sur smartphone < 768px) -->
+              <button
+                type="button"
+                id="mobileFiltersToggleBtn"
+                class="mobile-filters-toggle"
+                aria-expanded="false"
+                aria-controls="mobileCollapsibleFilters"
+              >
+                [⚙ Filtres]
+              </button>
 
-              <!-- Domaine -->
-              <div class="filter-field">
-                <label for="domainSelect" class="filter-label" data-i18n="filterDomainLabel">Domaine</label>
-                <select id="domainSelect">
-                  <option value="" data-i18n="filterDomainAll">Tous les domaines</option>
-                  <option value="Informatique">Informatique &amp; Tech</option>
-                  <option value="Business Development">Business Development</option>
-                  <option value="Marketing">Marketing</option>
-                  <option value="Design">Design</option>
-                  <option value="Jeux Vidéo">Jeux Vidéo</option>
-                  <option value="Transport & Logistique">Transport &amp; Logistique</option>
-                  <option value="Finance">Finance</option>
-                  <option value="Autre">Autre</option>
-                </select>
-              </div>
+              <!-- Filtres secondaires repliables sur mobile (display: contents sur desktop) -->
+              <div id="mobileCollapsibleFilters" class="mobile-collapsible-filters">
+                <!-- Pays -->
+                <div class="filter-field">
+                  <label for="countrySelect" class="filter-label" data-i18n="filterCountryLabel">Pays cible</label>
+                  <select id="countrySelect">
+                    <option value="" data-i18n="filterCountryAll">Tous les pays</option>
+                  </select>
+                </div>
 
-              <!-- Durée -->
-              <div class="filter-field">
-                <label for="durationSelect" class="filter-label" data-i18n="filterDurationLabel">Durée</label>
-                <select id="durationSelect">
-                  <option value="" data-i18n="filterDurationAll">Toutes les durées</option>
-                  <option value="2-3 mois" data-i18n="filterDurationShort">2–3 mois</option>
-                  <option value="4-6 mois" data-i18n="filterDurationLong">4–6 mois</option>
-                </select>
+                <!-- Domaine -->
+                <div class="filter-field">
+                  <label for="domainSelect" class="filter-label" data-i18n="filterDomainLabel">Domaine</label>
+                  <select id="domainSelect">
+                    <option value="" data-i18n="filterDomainAll">Tous les domaines</option>
+                    <option value="Informatique">Informatique &amp; Tech</option>
+                    <option value="Business Development">Business Development</option>
+                    <option value="Marketing">Marketing</option>
+                    <option value="Design">Design</option>
+                    <option value="Jeux Vidéo">Jeux Vidéo</option>
+                    <option value="Transport & Logistique">Transport &amp; Logistique</option>
+                    <option value="Finance">Finance</option>
+                    <option value="Autre">Autre</option>
+                  </select>
+                </div>
+
+                <!-- Durée -->
+                <div class="filter-field">
+                  <label for="durationSelect" class="filter-label" data-i18n="filterDurationLabel">Durée</label>
+                  <select id="durationSelect">
+                    <option value="" data-i18n="filterDurationAll">Toutes les durées</option>
+                    <option value="2-3 mois" data-i18n="filterDurationShort">2–3 mois</option>
+                    <option value="4-6 mois" data-i18n="filterDurationLong">4–6 mois</option>
+                  </select>
+                </div>
+
+                <!-- Filtre différenciant Convention FR + bouton Filtres avancés -->
+                <div class="filters-toggles">
+                  <label class="convention-toggle" for="conventionCheckbox">
+                    <input type="checkbox" id="conventionCheckbox" />
+                    <span class="toggle-box" aria-hidden="true"></span>
+                    <span class="toggle-text" id="conventionLabelText">
+                      <span class="fi fi-fr" aria-hidden="true"></span>Convention de stage française acceptée uniquement
+                    </span>
+                  </label>
+
+                  <button
+                    type="button"
+                    id="toggleAdvancedFiltersBtn"
+                    class="btn-advanced-toggle"
+                    aria-expanded="false"
+                    aria-controls="advancedFiltersPanel"
+                  >
+                    [+ Filtres avancés]
+                  </button>
+                </div>
+
+                <!-- Panneau dépliable : Filtres avancés -->
+                <div id="advancedFiltersPanel" class="advanced-filters-panel" hidden>
+                  <div class="advanced-filters-grid">
+                    <!-- Rémunération -->
+                    <div class="filter-field">
+                      <label for="salarySelect" class="filter-label" data-i18n="filterSalaryLabel">Rémunération</label>
+                      <select id="salarySelect">
+                        <option value="" data-i18n="filterSalaryAll">Toutes les offres</option>
+                        <option value="specified" data-i18n="filterSalarySpecified">Rémunération précisée uniquement</option>
+                        <option value="exclude_unpaid" data-i18n="filterSalaryExcludeUnpaid">Exclure les stages non rémunérés</option>
+                        <option value="unspecified" data-i18n="filterSalaryUnspecified">Non précisée</option>
+                      </select>
+                    </div>
+
+                    <!-- Niveau d'étude -->
+                    <div class="filter-field">
+                      <label for="levelSelect" class="filter-label" data-i18n="filterLevelLabel">Niveau d'étude</label>
+                      <select id="levelSelect">
+                        <option value="" data-i18n="filterLevelAll">Tous les niveaux</option>
+                        <option value="bachelor" data-i18n="filterLevelBachelor">Bachelor / Licence / Undergrad</option>
+                        <option value="master" data-i18n="filterLevelMaster">Master / MBA / Fin d'études (PFE)</option>
+                        <option value="phd" data-i18n="filterLevelPhd">PhD / Doctorat</option>
+                        <option value="unspecified" data-i18n="filterLevelUnspecified">Non précisé</option>
+                      </select>
+                    </div>
+
+                    <!-- Langue mentionnée -->
+                    <div class="filter-field">
+                      <label for="languageSelect" class="filter-label" data-i18n="filterLanguageLabel">Langue mentionnée</label>
+                      <select id="languageSelect">
+                        <option value="" data-i18n="filterLanguageAll">Toutes les langues</option>
+                        <option value="fr" data-i18n="filterLangFr">Français</option>
+                        <option value="en" data-i18n="filterLangEn">Anglais</option>
+                        <option value="de" data-i18n="filterLangDe">Allemand</option>
+                        <option value="es" data-i18n="filterLangEs">Espagnol</option>
+                        <option value="it" data-i18n="filterLangIt">Italien</option>
+                        <option value="nl" data-i18n="filterLangNl">Néerlandais</option>
+                        <option value="ja" data-i18n="filterLangJa">Japonais</option>
+                        <option value="unspecified" data-i18n="filterLanguageUnspecified">Non précisée</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <!-- Ligne 2 : Filtre différenciant Convention FR + Filtres avancés + Barre d'état & Reset -->
+            <!-- Barre d'état compteur & Reset (toujours visible) -->
             <div class="filters-footer">
-              <div class="filters-toggles">
-                <label class="convention-toggle" for="conventionCheckbox">
-                  <input type="checkbox" id="conventionCheckbox" />
-                  <span class="toggle-box" aria-hidden="true"></span>
-                  <span class="toggle-text" id="conventionLabelText">
-                    <span class="fi fi-fr" aria-hidden="true"></span>Convention de stage française acceptée uniquement
-                  </span>
-                </label>
-
-                <button
-                  type="button"
-                  id="toggleAdvancedFiltersBtn"
-                  class="btn-advanced-toggle"
-                  aria-expanded="false"
-                  aria-controls="advancedFiltersPanel"
-                >
-                  [+ Filtres avancés]
-                </button>
-              </div>
-
               <div class="results-meta">
                 <span id="resultsCount" class="results-count" aria-live="polite" data-i18n="resultsLoading">
                   Chargement des offres...
@@ -244,50 +324,6 @@
                 <button type="button" id="resetFiltersBtn" class="btn-reset" data-i18n="resetFilters" hidden>
                   [Réinitialiser]
                 </button>
-              </div>
-            </div>
-
-            <!-- Panneau dépliable : Filtres avancés -->
-            <div id="advancedFiltersPanel" class="advanced-filters-panel" hidden>
-              <div class="advanced-filters-grid">
-                <!-- Rémunération -->
-                <div class="filter-field">
-                  <label for="salarySelect" class="filter-label" data-i18n="filterSalaryLabel">Rémunération</label>
-                  <select id="salarySelect">
-                    <option value="" data-i18n="filterSalaryAll">Toutes les offres</option>
-                    <option value="specified" data-i18n="filterSalarySpecified">Rémunération précisée uniquement</option>
-                    <option value="exclude_unpaid" data-i18n="filterSalaryExcludeUnpaid">Exclure les stages non rémunérés</option>
-                    <option value="unspecified" data-i18n="filterSalaryUnspecified">Non précisée</option>
-                  </select>
-                </div>
-
-                <!-- Niveau d'étude -->
-                <div class="filter-field">
-                  <label for="levelSelect" class="filter-label" data-i18n="filterLevelLabel">Niveau d'étude</label>
-                  <select id="levelSelect">
-                    <option value="" data-i18n="filterLevelAll">Tous les niveaux</option>
-                    <option value="bachelor" data-i18n="filterLevelBachelor">Bachelor / Licence / Undergrad</option>
-                    <option value="master" data-i18n="filterLevelMaster">Master / MBA / Fin d'études (PFE)</option>
-                    <option value="phd" data-i18n="filterLevelPhd">PhD / Doctorat</option>
-                    <option value="unspecified" data-i18n="filterLevelUnspecified">Non précisé</option>
-                  </select>
-                </div>
-
-                <!-- Langue mentionnée -->
-                <div class="filter-field">
-                  <label for="languageSelect" class="filter-label" data-i18n="filterLanguageLabel">Langue mentionnée</label>
-                  <select id="languageSelect">
-                    <option value="" data-i18n="filterLanguageAll">Toutes les langues</option>
-                    <option value="fr" data-i18n="filterLangFr">Français</option>
-                    <option value="en" data-i18n="filterLangEn">Anglais</option>
-                    <option value="de" data-i18n="filterLangDe">Allemand</option>
-                    <option value="es" data-i18n="filterLangEs">Espagnol</option>
-                    <option value="it" data-i18n="filterLangIt">Italien</option>
-                    <option value="nl" data-i18n="filterLangNl">Néerlandais</option>
-                    <option value="ja" data-i18n="filterLangJa">Japonais</option>
-                    <option value="unspecified" data-i18n="filterLanguageUnspecified">Non précisée</option>
-                  </select>
-                </div>
               </div>
             </div>
           </div>
@@ -309,6 +345,9 @@
           </div>
 
           <div class="window-body">
+            <!-- Barre de filtres actifs supprimables individuellement -->
+            <div id="activeFiltersBar" class="active-filters-bar" aria-live="polite" hidden></div>
+
             <!-- Micro-état de chargement Rétro OS lors du changement de filtre (~400 ms) -->
             <div id="filterLoadingState" class="filter-loading" role="status" aria-live="polite" hidden>
               <div class="filter-loading-box">
@@ -545,7 +584,7 @@
         <span id="appVersion" class="footer-version">BUILD : v1.6</span>
         <span class="footer-sep" aria-hidden="true">|</span>
         <button type="button" class="footer-link-btn" id="footerOpenModalBtn" data-i18n="footerAlertBtn">
-          [OUVRIR ALERTES.MSG]
+          [CRÉER UNE ALERTE]
         </button>
       </div>
     </div>
@@ -642,6 +681,19 @@
       </div>
     </div>
   </div>
+
+  <!-- Bouton flottant "Retour aux filtres" -->
+  <button
+    type="button"
+    id="scrollTopBtn"
+    class="scroll-top-btn"
+    data-i18n="scrollTopBtn"
+    aria-label="Revenir aux filtres"
+    data-i18n-aria="scrollTopAria"
+    hidden
+  >
+    [↑ Filtres]
+  </button>
 
   <script src="script.js"></script>
 </body>

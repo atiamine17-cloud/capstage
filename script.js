@@ -13,7 +13,17 @@
 
 document.addEventListener("DOMContentLoaded", () => {
   // --- Références DOM ---
+  const heroWindow = document.getElementById("heroWindow");
+  const heroTitlebar = document.getElementById("heroTitlebar");
+  const minimizeHeroBtn = document.getElementById("minimizeHeroBtn");
+  const expandHeroBtn = document.getElementById("expandHeroBtn");
+  const closeHeroBtn = document.getElementById("closeHeroBtn");
+
+  const searchSection = document.querySelector(".search-section");
   const searchInput = document.getElementById("searchInput");
+  const mobileFiltersToggleBtn = document.getElementById("mobileFiltersToggleBtn");
+  const mobileCollapsibleFilters = document.getElementById("mobileCollapsibleFilters");
+  const scrollTopBtn = document.getElementById("scrollTopBtn");
   const regionChips = document.querySelectorAll(".region-chip[data-region]");
   const suggestionChips = document.querySelectorAll(".suggestion-chip");
   const regionChipEurope = document.getElementById("regionChipEurope");
@@ -33,6 +43,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const emptyResetBtn = document.getElementById("emptyResetBtn");
 
   const offersSection = document.getElementById("offres-db");
+  const activeFiltersBar = document.getElementById("activeFiltersBar");
   const filterLoadingState = document.getElementById("filterLoadingState");
   const offersGrid = document.getElementById("offersGrid");
   const paginationBar = document.getElementById("paginationBar");
@@ -53,8 +64,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const modalCountryInput = document.getElementById("modalCountry");
   const modalDomainSelect = document.getElementById("modalDomain");
 
-  // Paramètres pagination & micro-chargement
-  const OFFERS_PER_PAGE = 18;
+  // Paramètres pagination adaptative & micro-chargement
+  function getOffersPerPage() {
+    if (window.innerWidth < 768) return 10;
+    if (window.innerWidth < 1024) return 12;
+    return 18;
+  }
   const FILTER_LOADING_MS = 400;
   const SEARCH_DEBOUNCE_MS = 250;
 
@@ -74,17 +89,22 @@ document.addEventListener("DOMContentLoaded", () => {
   // =========================================================================
 
   const STORAGE_LANG_KEY = "capstage_lang";
+  const STORAGE_HERO_COLLAPSED_KEY = "capstage_hero_collapsed";
 
   const translations = {
     fr: {
       pageTitle: "CapStage.OS — Tous les stages à l'étranger au même endroit",
       navBrandAria: "CapStage - Accueil",
       navOffers: "[OFFRES]",
-      navReadme: "[README.TXT]",
-      navAlerts: "[ALERTES.MSG]",
+      navReadme: "[À PROPOS]",
+      navAlerts: "[ALERTES EMAIL]",
       langToggleAria: "Passer le site en anglais (Switch to English)",
 
       heroWinTitle: "🌐 welcome_capstage.exe",
+      heroCollapsedHint: "[cliquer pour rouvrir]",
+      heroMinimizeAria: "Réduire la fenêtre d'accueil",
+      heroExpandAria: "Agrandir la fenêtre d'accueil",
+      heroCloseAria: "Fermer la fenêtre d'accueil",
       heroBadge: "PROJET ÉTUDIANT • 100 % GRATUIT",
       heroTitle: "Tous les stages à l'étranger au même endroit.",
       heroSubtitle:
@@ -150,6 +170,22 @@ document.addEventListener("DOMContentLoaded", () => {
       resultsLoading: "Chargement des offres...",
       resultsError: "Erreur de chargement",
       resetFilters: "[Réinitialiser]",
+      mobileFiltersLabel: "Filtres",
+      mobileFiltersHide: "Masquer les filtres",
+      scrollTopBtn: "[↑ Filtres]",
+      scrollTopAria: "Revenir aux filtres",
+
+      activeFiltersLabel: "FILTRES ACTIFS :",
+      activeFilterRemoveAria: "Retirer le filtre",
+      activeFilterSearch: "Mot-clé",
+      activeFilterRegion: "Continent",
+      activeFilterCountry: "Pays",
+      activeFilterDomain: "Domaine",
+      activeFilterDuration: "Durée",
+      activeFilterConvention: "Convention FR",
+      activeFilterSalary: "Rémunération",
+      activeFilterLevel: "Niveau",
+      activeFilterLanguage: "Langue",
 
       offersSectionAria: "Résultats des offres de stage",
       offersWinTitle: "📂 offres_stages.db",
@@ -208,7 +244,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       footerDesc: "— Agrégateur indépendant de stages à l'étranger pour étudiants français.",
       footerStatus: "STATUT : 100 % GRATUIT",
-      footerAlertBtn: "[OUVRIR ALERTES.MSG]",
+      footerAlertBtn: "[CRÉER UNE ALERTE]",
 
       modalWinTitle: "📧 subscribe_alert.exe",
       modalCloseAria: "Fermer la fenêtre",
@@ -238,11 +274,15 @@ document.addEventListener("DOMContentLoaded", () => {
       pageTitle: "CapStage.OS — All International Internships in One Place",
       navBrandAria: "CapStage - Home",
       navOffers: "[OFFERS]",
-      navReadme: "[README.TXT]",
-      navAlerts: "[ALERTS.MSG]",
+      navReadme: "[ABOUT]",
+      navAlerts: "[EMAIL ALERTS]",
       langToggleAria: "Switch language to French (Passer en français)",
 
       heroWinTitle: "🌐 welcome_capstage.exe",
+      heroCollapsedHint: "[click to reopen]",
+      heroMinimizeAria: "Minimize welcome window",
+      heroExpandAria: "Expand welcome window",
+      heroCloseAria: "Close welcome window",
       heroBadge: "STUDENT PROJECT • 100% FREE",
       heroTitle: "All international internships in one place.",
       heroSubtitle:
@@ -308,6 +348,22 @@ document.addEventListener("DOMContentLoaded", () => {
       resultsLoading: "Loading offers...",
       resultsError: "Loading error",
       resetFilters: "[Reset filters]",
+      mobileFiltersLabel: "Filters",
+      mobileFiltersHide: "Hide filters",
+      scrollTopBtn: "[↑ Filters]",
+      scrollTopAria: "Back to filters",
+
+      activeFiltersLabel: "ACTIVE FILTERS:",
+      activeFilterRemoveAria: "Remove filter",
+      activeFilterSearch: "Keyword",
+      activeFilterRegion: "Continent",
+      activeFilterCountry: "Country",
+      activeFilterDomain: "Field",
+      activeFilterDuration: "Duration",
+      activeFilterConvention: "French Agreement",
+      activeFilterSalary: "Compensation",
+      activeFilterLevel: "Level",
+      activeFilterLanguage: "Language",
 
       offersSectionAria: "Internship search results",
       offersWinTitle: "📂 internship_offers.db",
@@ -366,7 +422,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       footerDesc: "— Independent international internship aggregator for students.",
       footerStatus: "STATUS: 100% FREE",
-      footerAlertBtn: "[OPEN ALERTS.MSG]",
+      footerAlertBtn: "[SET EMAIL ALERT]",
 
       modalWinTitle: "📧 subscribe_alert.exe",
       modalCloseAria: "Close window",
@@ -978,6 +1034,7 @@ document.addEventListener("DOMContentLoaded", () => {
     syncRegionChipsVisual();
     syncSuggestionChipsVisual();
     updateAdvancedToggleBtn();
+    renderActiveFiltersBar();
 
     document.querySelectorAll(".form-feedback[data-feedback-key]").forEach((el) => {
       el.textContent = t(el.dataset.feedbackKey);
@@ -1615,6 +1672,7 @@ document.addEventListener("DOMContentLoaded", () => {
     syncRegionChipsVisual();
     syncSuggestionChipsVisual();
     updateAdvancedToggleBtn();
+    renderActiveFiltersBar();
   }
 
   // =========================================================================
@@ -1711,15 +1769,219 @@ document.addEventListener("DOMContentLoaded", () => {
     return count;
   }
 
+  function getActiveSecondaryFiltersCount() {
+    let count = getActiveAdvancedFiltersCount();
+    if (countrySelect && countrySelect.value !== "") count += 1;
+    if (domainSelect && domainSelect.value !== "") count += 1;
+    if (durationSelect && durationSelect.value !== "") count += 1;
+    if (conventionCheckbox && conventionCheckbox.checked) count += 1;
+    return count;
+  }
+
+  function updateMobileFiltersToggleBtn() {
+    if (!mobileFiltersToggleBtn || !mobileCollapsibleFilters) return;
+    const isOpen = mobileCollapsibleFilters.classList.contains("is-open");
+    const activeCount = getActiveSecondaryFiltersCount();
+    if (isOpen) {
+      mobileFiltersToggleBtn.textContent = `[− ${t("mobileFiltersHide")}]`;
+    } else {
+      const countSuffix = activeCount > 0 ? ` (${activeCount})` : "";
+      mobileFiltersToggleBtn.textContent = `[⚙ ${t("mobileFiltersLabel")}${countSuffix}]`;
+    }
+    mobileFiltersToggleBtn.setAttribute("aria-expanded", String(isOpen));
+    mobileFiltersToggleBtn.classList.toggle("has-active", activeCount > 0);
+  }
+
   function updateAdvancedToggleBtn() {
-    if (!toggleAdvancedFiltersBtn || !advancedFiltersPanel) return;
-    const isOpen = !advancedFiltersPanel.hidden;
-    const activeCount = getActiveAdvancedFiltersCount();
-    const symbol = isOpen ? "−" : "+";
-    const countSuffix = activeCount > 0 ? ` (${activeCount})` : "";
-    toggleAdvancedFiltersBtn.textContent = `[${symbol} ${t("advancedFiltersTitle")}${countSuffix}]`;
-    toggleAdvancedFiltersBtn.setAttribute("aria-expanded", String(isOpen));
-    toggleAdvancedFiltersBtn.classList.toggle("has-active", activeCount > 0);
+    if (toggleAdvancedFiltersBtn && advancedFiltersPanel) {
+      const isOpen = !advancedFiltersPanel.hidden;
+      const activeCount = getActiveAdvancedFiltersCount();
+      const symbol = isOpen ? "−" : "+";
+      const countSuffix = activeCount > 0 ? ` (${activeCount})` : "";
+      toggleAdvancedFiltersBtn.textContent = `[${symbol} ${t("advancedFiltersTitle")}${countSuffix}]`;
+      toggleAdvancedFiltersBtn.setAttribute("aria-expanded", String(isOpen));
+      toggleAdvancedFiltersBtn.classList.toggle("has-active", activeCount > 0);
+    }
+    updateMobileFiltersToggleBtn();
+  }
+
+  function getSelectedOptionLabel(selectEl) {
+    if (!selectEl || selectEl.selectedIndex < 0) return "";
+    const opt = selectEl.options[selectEl.selectedIndex];
+    return opt ? String(opt.textContent || "").trim() : "";
+  }
+
+  function renderActiveFiltersBar() {
+    if (!activeFiltersBar) return;
+
+    const tags = [];
+    const sep = currentLang === "fr" ? " : " : ": ";
+    const rawQuery = searchInput.value.trim();
+
+    if (rawQuery) {
+      tags.push({
+        key: "search",
+        label: `${t("activeFilterSearch")}${sep}« ${rawQuery} »`,
+      });
+    }
+    if (selectedRegion) {
+      tags.push({
+        key: "region",
+        label: `${t("activeFilterRegion")}${sep}${formatRegion(selectedRegion)}`,
+      });
+    }
+    if (countrySelect.value) {
+      tags.push({
+        key: "country",
+        label: `${t("activeFilterCountry")}${sep}${formatCountry(countrySelect.value)}`,
+      });
+    }
+    if (domainSelect.value) {
+      tags.push({
+        key: "domain",
+        label: `${t("activeFilterDomain")}${sep}${formatDomain(domainSelect.value)}`,
+      });
+    }
+    if (durationSelect.value) {
+      tags.push({
+        key: "duration",
+        label: `${t("activeFilterDuration")}${sep}${getSelectedOptionLabel(durationSelect)}`,
+      });
+    }
+    if (conventionCheckbox.checked) {
+      tags.push({
+        key: "convention",
+        label: t("activeFilterConvention"),
+      });
+    }
+    if (salarySelect && salarySelect.value) {
+      tags.push({
+        key: "salary",
+        label: `${t("activeFilterSalary")}${sep}${getSelectedOptionLabel(salarySelect)}`,
+      });
+    }
+    if (levelSelect && levelSelect.value) {
+      tags.push({
+        key: "level",
+        label: `${t("activeFilterLevel")}${sep}${getSelectedOptionLabel(levelSelect)}`,
+      });
+    }
+    if (languageSelect && languageSelect.value) {
+      tags.push({
+        key: "language",
+        label: `${t("activeFilterLanguage")}${sep}${getSelectedOptionLabel(languageSelect)}`,
+      });
+    }
+
+    if (tags.length === 0) {
+      activeFiltersBar.innerHTML = "";
+      activeFiltersBar.hidden = true;
+      return;
+    }
+
+    const tagsHtml = tags
+      .map(
+        (tag) =>
+          `<button type="button" class="active-filter-tag" data-clear-filter="${escapeHtml(tag.key)}" aria-label="${escapeHtml(`${t("activeFilterRemoveAria")} ${tag.label}`)}">[${escapeHtml(tag.label)} ×]</button>`
+      )
+      .join("");
+
+    activeFiltersBar.innerHTML = `<span class="active-filters-label">${escapeHtml(t("activeFiltersLabel"))}</span>${tagsHtml}`;
+    activeFiltersBar.hidden = false;
+  }
+
+  function clearSingleFilter(filterKey) {
+    switch (filterKey) {
+      case "search":
+        searchInput.value = "";
+        syncSuggestionChipsVisual();
+        break;
+      case "region":
+        selectedRegion = "";
+        syncRegionChipsVisual();
+        populateCountrySelect();
+        break;
+      case "country":
+        countrySelect.value = "";
+        break;
+      case "domain":
+        domainSelect.value = "";
+        break;
+      case "duration":
+        durationSelect.value = "";
+        break;
+      case "convention":
+        conventionCheckbox.checked = false;
+        break;
+      case "salary":
+        if (salarySelect) salarySelect.value = "";
+        break;
+      case "level":
+        if (levelSelect) levelSelect.value = "";
+        break;
+      case "language":
+        if (languageSelect) languageSelect.value = "";
+        break;
+      default:
+        return;
+    }
+    updateAdvancedToggleBtn();
+    triggerFilterChange();
+  }
+
+  function setHeroCollapsed(collapsed, { persist = true } = {}) {
+    if (!heroWindow) return;
+    heroWindow.classList.toggle("is-collapsed", collapsed);
+    if (minimizeHeroBtn) {
+      minimizeHeroBtn.setAttribute("aria-expanded", String(!collapsed));
+    }
+    if (expandHeroBtn) {
+      expandHeroBtn.setAttribute("aria-expanded", String(!collapsed));
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(STORAGE_HERO_COLLAPSED_KEY, collapsed ? "1" : "0");
+      } catch (_) {
+        // Ignore si localStorage est restreint
+      }
+    }
+  }
+
+  function initCollapsibleHero() {
+    if (!heroWindow) return;
+    let savedCollapsed = false;
+    try {
+      savedCollapsed = localStorage.getItem(STORAGE_HERO_COLLAPSED_KEY) === "1";
+    } catch (_) {
+      savedCollapsed = false;
+    }
+    setHeroCollapsed(savedCollapsed, { persist: false });
+
+    if (minimizeHeroBtn) {
+      minimizeHeroBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        setHeroCollapsed(true);
+      });
+    }
+    if (closeHeroBtn) {
+      closeHeroBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        setHeroCollapsed(true);
+      });
+    }
+    if (expandHeroBtn) {
+      expandHeroBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        setHeroCollapsed(false);
+      });
+    }
+    if (heroTitlebar) {
+      heroTitlebar.addEventListener("click", () => {
+        if (heroWindow.classList.contains("is-collapsed")) {
+          setHeroCollapsed(false);
+        }
+      });
+    }
   }
 
   function hasActiveFilters() {
@@ -1840,6 +2102,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     resetFiltersBtn.hidden = !hasActiveFilters();
     updateAdvancedToggleBtn();
+    renderActiveFiltersBar();
 
     if (withLoading) {
       clearTimeout(filterLoadingTimer);
@@ -1882,9 +2145,23 @@ document.addEventListener("DOMContentLoaded", () => {
     resultsCount.textContent = formatResultsCount(count);
     resetFiltersBtn.hidden = !hasActiveFilters();
     updateAdvancedToggleBtn();
+    renderActiveFiltersBar();
   }
 
   function getPaginationTokens(page, totalPages) {
+    if (window.innerWidth < 600) {
+      if (totalPages <= 4) {
+        return Array.from({ length: totalPages }, (_, i) => i + 1);
+      }
+      if (page <= 2) {
+        return [1, 2, "...", totalPages];
+      }
+      if (page >= totalPages - 1) {
+        return [1, "...", totalPages - 1, totalPages];
+      }
+      return [1, "...", page, "...", totalPages];
+    }
+
     if (totalPages <= 7) {
       return Array.from({ length: totalPages }, (_, i) => i + 1);
     }
@@ -1911,22 +2188,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
     emptyState.hidden = true;
 
+    const perPage = getOffersPerPage();
     const total = currentFilteredOffers.length;
-    const totalPages = Math.ceil(total / OFFERS_PER_PAGE);
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
     currentPage = Math.min(Math.max(1, currentPage), totalPages);
 
-    const startIdx = (currentPage - 1) * OFFERS_PER_PAGE;
-    const endIdx = Math.min(startIdx + OFFERS_PER_PAGE, total);
+    const startIdx = (currentPage - 1) * perPage;
+    const endIdx = Math.min(startIdx + perPage, total);
     const pageSlice = currentFilteredOffers.slice(startIdx, endIdx);
 
     offersGrid.hidden = false;
     offersGrid.innerHTML = pageSlice.map((offer) => createOfferCardHtml(offer)).join("");
 
-    renderPagination(total, totalPages, startIdx + 1, endIdx);
+    renderPagination(total, totalPages, startIdx + 1, endIdx, perPage);
   }
 
-  function renderPagination(total, totalPages, startItem, endItem) {
-    if (!paginationBar || total <= OFFERS_PER_PAGE || totalPages <= 1) {
+  function renderPagination(total, totalPages, startItem, endItem, perPage = getOffersPerPage()) {
+    if (!paginationBar || total <= perPage || totalPages <= 1) {
       if (paginationBar) {
         paginationBar.innerHTML = "";
         paginationBar.hidden = true;
@@ -2125,7 +2403,61 @@ document.addEventListener("DOMContentLoaded", () => {
     syncRegionChipsVisual();
     syncSuggestionChipsVisual();
     updateAdvancedToggleBtn();
+    renderActiveFiltersBar();
     applyFilters({ withLoading: true, resetPage: true });
+  }
+
+  if (mobileFiltersToggleBtn && mobileCollapsibleFilters) {
+    mobileFiltersToggleBtn.addEventListener("click", () => {
+      mobileCollapsibleFilters.classList.toggle("is-open");
+      updateMobileFiltersToggleBtn();
+    });
+  }
+
+  if (scrollTopBtn) {
+    const syncScrollTopVisibility = () => {
+      scrollTopBtn.hidden = window.scrollY <= 520;
+    };
+    window.addEventListener("scroll", syncScrollTopVisibility, { passive: true });
+    syncScrollTopVisibility();
+
+    scrollTopBtn.addEventListener("click", () => {
+      if (searchSection) {
+        searchSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+  }
+
+  if (typeof window.matchMedia === "function") {
+    let lastOffersPerPage = getOffersPerPage();
+    let lastCompactPagination = window.innerWidth < 600;
+
+    const handleBreakpointChange = () => {
+      const nextPerPage = getOffersPerPage();
+      const nextCompact = window.innerWidth < 600;
+      if (nextPerPage === lastOffersPerPage && nextCompact === lastCompactPagination) {
+        return;
+      }
+      lastOffersPerPage = nextPerPage;
+      lastCompactPagination = nextCompact;
+
+      if (isLoaded && !filterLoadingTimer) {
+        const totalPages = Math.max(1, Math.ceil(currentFilteredOffers.length / nextPerPage));
+        currentPage = Math.min(Math.max(1, currentPage), totalPages);
+        renderCurrentPage();
+      }
+    };
+
+    ["(max-width: 767px)", "(max-width: 1023px)", "(max-width: 599px)"].forEach((query) => {
+      const mql = window.matchMedia(query);
+      if (typeof mql.addEventListener === "function") {
+        mql.addEventListener("change", handleBreakpointChange);
+      } else if (typeof mql.addListener === "function") {
+        mql.addListener(handleBreakpointChange);
+      }
+    });
   }
 
   if (toggleAdvancedFiltersBtn && advancedFiltersPanel) {
@@ -2359,7 +2691,16 @@ document.addEventListener("DOMContentLoaded", () => {
     feedbackEl.textContent = t(feedbackKey);
   }
 
-  // Initialisation de la langue mémorisée (fr par défaut), puis chargement des offres
+  if (activeFiltersBar) {
+    activeFiltersBar.addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-clear-filter]");
+      if (!btn) return;
+      clearSingleFilter(btn.dataset.clearFilter);
+    });
+  }
+
+  // Initialisation de la fenêtre hero repliable, de la langue mémorisée (fr par défaut), puis chargement des offres
+  initCollapsibleHero();
   setLanguage(currentLang);
   loadOffers();
 });
