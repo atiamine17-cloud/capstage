@@ -39,6 +39,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const languageSelect = document.getElementById("languageSelect");
 
   const resultsCount = document.getElementById("resultsCount");
+  const offersHeaderCount = document.getElementById("offersHeaderCount");
+  const filtersFooter = document.getElementById("filtersFooter");
   const resetFiltersBtn = document.getElementById("resetFiltersBtn");
   const emptyResetBtn = document.getElementById("emptyResetBtn");
 
@@ -64,10 +66,24 @@ document.addEventListener("DOMContentLoaded", () => {
   const modalCountryInput = document.getElementById("modalCountry");
   const modalDomainSelect = document.getElementById("modalDomain");
 
+  function prefersReducedMotion() {
+    return (
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
+  function getScrollBehavior() {
+    return prefersReducedMotion() ? "auto" : "smooth";
+  }
+
   // Paramètres pagination adaptative & micro-chargement
   function getOffersPerPage() {
-    if (window.innerWidth < 768) return 10;
-    if (window.innerWidth < 1024) return 12;
+    const w = window.innerWidth;
+    if (w < 768) return 10;
+    if (w < 1024) return 12;
+    if (w < 1200) return 18;
+    if (w < 1380) return 12;
     return 18;
   }
   const FILTER_LOADING_MS = 400;
@@ -94,6 +110,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const translations = {
     fr: {
       pageTitle: "CapStage.OS — Tous les stages à l'étranger au même endroit",
+      skipToContent: "Aller au contenu principal",
       navBrandAria: "CapStage - Accueil",
       navOffers: "[OFFRES]",
       navReadme: "[À PROPOS]",
@@ -215,16 +232,17 @@ document.addEventListener("DOMContentLoaded", () => {
       emptySubmitBtn: "M'alerter dès qu'une offre tombe →",
       emptyResetBtn: "Voir toutes les offres disponibles",
 
-      readmeWinTitle: "📄 readme_pourquoi_gratuit.txt",
-      why1Title: "0 € d'agence de placement",
+      readmeWinTitle: "📄 readme_capstage.txt",
+      readmeHeading: "À propos de CapStage.OS",
+      why1Title: "Un radar mondial, mis à jour chaque matin",
       why1Text:
-        "Beaucoup d'organismes facturent entre 500 € et 2 500 € pour trouver un stage à l'étranger. Ici, tu accèdes directement aux pages carrières des entreprises.",
-      why2Title: "Pensé pour les conventions FR",
+        "Plus besoin d'éplucher des dizaines de jobboards locaux pays par pays : chaque matin, les nouvelles offres de stage en Europe, Amérique du Nord, Asie, Afrique et Océanie sont centralisées au même endroit.",
+      why2Title: "Directement chez l'entreprise, sans intermédiaire",
       why2Text:
-        "Chaque offre précise si la convention de stage française tripartite est acceptée ou si des démarches visa simplifiées (VIE, J-1, EIC...) existent.",
-      why3Title: "Mis à jour tous les matins",
+        "Chaque lien te renvoie vers le portail carrière officiel de l'entreprise. Pas d'agence de placement payante ni de frais cachés : tu postules directement à la source.",
+      why3Title: "Pensé pour les étudiants et les conventions FR",
       why3Text:
-        "Plus besoin d'éplucher des dizaines de jobboards locaux à travers le monde : le robot récupère chaque matin de nouvelles offres ouvertes aux internationaux en Europe, Amérique du Nord, Asie, Afrique et ailleurs.",
+        "Filtre en quelques secondes par pays, durée, niveau ou langue, et repère rapidement les offres compatibles avec une convention de stage française ou des démarches visa simplifiées (VIE, J-1, EIC...).",
 
       newsWinTitle: "📧 new_offers_alert.msg",
       newsTag: "ALERTE STAGES GRATUITE",
@@ -272,6 +290,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     en: {
       pageTitle: "CapStage.OS — All International Internships in One Place",
+      skipToContent: "Skip to main content",
       navBrandAria: "CapStage - Home",
       navOffers: "[OFFERS]",
       navReadme: "[ABOUT]",
@@ -393,16 +412,17 @@ document.addEventListener("DOMContentLoaded", () => {
       emptySubmitBtn: "Notify me when an offer drops →",
       emptyResetBtn: "View all available internships",
 
-      readmeWinTitle: "📄 readme_why_free.txt",
-      why1Title: "€0 placement agency fees",
+      readmeWinTitle: "📄 readme_capstage.txt",
+      readmeHeading: "About CapStage.OS",
+      why1Title: "One global radar, updated every morning",
       why1Text:
-        "Many placement agencies charge €500 to €2,500 just to find an internship abroad. Here, you go straight to official company career pages.",
-      why2Title: "Built for French agreements",
+        "No more digging through dozens of local job boards country by country: every morning, new internship openings across Europe, North America, Asia, Africa and Oceania are centralized in one place.",
+      why2Title: "Direct to companies, zero middlemen",
       why2Text:
-        "Every listing highlights whether a French tripartite internship agreement is accepted and flags streamlined visa tracks (J-1, IEC, VIE...).",
-      why3Title: "Updated every morning",
+        "Every listing takes you straight to the company's official career portal. No paid placement agencies, no hidden fees: you apply directly at the source.",
+      why3Title: "Built for international students",
       why3Text:
-        "No more digging through dozens of local job boards worldwide: the scraper pulls fresh international internships every morning across Europe, North America, Asia, Africa, and more.",
+        "Filter in seconds by country, duration, study level or language, and quickly spot roles compatible with French internship agreements or streamlined visa paths (VIE, J-1, IEC...).",
 
       newsWinTitle: "📧 new_offers_alert.msg",
       newsTag: "FREE INTERNSHIP ALERTS",
@@ -883,10 +903,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function formatResultsCount(count) {
     if (currentLang === "en") {
-      return `${count} ${count === 1 ? "offer" : "offers"} found`;
+      return `${count} ${count === 1 ? "internship" : "internships"} found`;
     }
     const plural = count > 1 ? "s" : "";
     return `${count} offre${plural} trouvée${plural}`;
+  }
+
+  function formatHeaderResultsCount(count) {
+    if (currentLang === "en") {
+      return `— ${count} ${count === 1 ? "offer" : "offers"}`;
+    }
+    const plural = count > 1 ? "s" : "";
+    return `— ${count} offre${plural}`;
+  }
+
+  function updateResultsCounters(count) {
+    if (resultsCount) {
+      resultsCount.textContent = formatResultsCount(count);
+    }
+    if (offersHeaderCount) {
+      offersHeaderCount.textContent = formatHeaderResultsCount(count);
+      offersHeaderCount.hidden = false;
+    }
   }
 
   // =========================================================================
@@ -1603,7 +1641,13 @@ document.addEventListener("DOMContentLoaded", () => {
   // =========================================================================
 
   function renderLoadError() {
-    resultsCount.textContent = t("resultsError");
+    if (resultsCount) {
+      resultsCount.textContent = t("resultsError");
+    }
+    if (offersHeaderCount) {
+      offersHeaderCount.textContent = "";
+      offersHeaderCount.hidden = true;
+    }
     if (filterLoadingState) filterLoadingState.hidden = true;
     if (paginationBar) {
       paginationBar.innerHTML = "";
@@ -2100,11 +2144,15 @@ document.addEventListener("DOMContentLoaded", () => {
       currentPage = 1;
     }
 
-    resetFiltersBtn.hidden = !hasActiveFilters();
+    const activeFilters = hasActiveFilters();
+    resetFiltersBtn.hidden = !activeFilters;
+    if (filtersFooter) {
+      filtersFooter.hidden = !activeFilters;
+    }
     updateAdvancedToggleBtn();
     renderActiveFiltersBar();
 
-    if (withLoading) {
+    if (withLoading && !prefersReducedMotion()) {
       clearTimeout(filterLoadingTimer);
       offersGrid.hidden = true;
       emptyState.hidden = true;
@@ -2142,8 +2190,12 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateToolbar(count) {
-    resultsCount.textContent = formatResultsCount(count);
-    resetFiltersBtn.hidden = !hasActiveFilters();
+    updateResultsCounters(count);
+    const activeFilters = hasActiveFilters();
+    resetFiltersBtn.hidden = !activeFilters;
+    if (filtersFooter) {
+      filtersFooter.hidden = !activeFilters;
+    }
     updateAdvancedToggleBtn();
     renderActiveFiltersBar();
   }
@@ -2423,9 +2475,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     scrollTopBtn.addEventListener("click", () => {
       if (searchSection) {
-        searchSection.scrollIntoView({ behavior: "smooth", block: "start" });
+        searchSection.scrollIntoView({ behavior: getScrollBehavior(), block: "start" });
       } else {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: getScrollBehavior() });
       }
     });
   }
@@ -2450,7 +2502,13 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     };
 
-    ["(max-width: 767px)", "(max-width: 1023px)", "(max-width: 599px)"].forEach((query) => {
+    [
+      "(max-width: 599px)",
+      "(max-width: 767px)",
+      "(max-width: 1023px)",
+      "(max-width: 1199px)",
+      "(max-width: 1379px)",
+    ].forEach((query) => {
       const mql = window.matchMedia(query);
       if (typeof mql.addEventListener === "function") {
         mql.addEventListener("change", handleBreakpointChange);
@@ -2520,7 +2578,7 @@ document.addEventListener("DOMContentLoaded", () => {
       renderCurrentPage();
 
       if (offersSection) {
-        offersSection.scrollIntoView({ behavior: "smooth", block: "start" });
+        offersSection.scrollIntoView({ behavior: getScrollBehavior(), block: "start" });
       }
     });
   }
@@ -2606,8 +2664,27 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !alertModal.hidden) {
+    if (alertModal.hidden) return;
+    if (event.key === "Escape") {
       closeModal();
+      return;
+    }
+    if (event.key === "Tab") {
+      const focusable = Array.from(
+        alertModal.querySelectorAll(
+          'button:not([disabled]), [href], input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
   });
 

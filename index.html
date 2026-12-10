@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- RÈGLE PROJET : Incrémenter le numéro de version dans #appVersion (BUILD : v1.6 -> +0.1, ex. v1.7) à chaque modification du site. -->
+<!-- RÈGLE PROJET : Incrémenter le numéro de version dans #appVersion (BUILD : v1.7 -> +0.1, ex. v1.8) à chaque modification du site. -->
 <html lang="fr" data-lang="fr">
 <head>
   <meta charset="UTF-8" />
@@ -26,7 +26,17 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preload" href="offres.json" as="fetch" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css" />
+  </noscript>
   <link rel="stylesheet" href="style.css" />
 
   <!-- =====================================================================
@@ -56,6 +66,8 @@
   -->
 </head>
 <body>
+  <a href="#main-content" class="skip-link" data-i18n="skipToContent">Aller au contenu principal</a>
+
   <!-- ======================== BARRE DE MENU SYSTÈME (NAVBAR) ======================== -->
   <header class="navbar">
     <div class="container navbar-inner">
@@ -85,7 +97,7 @@
     </div>
   </header>
 
-  <main class="desktop-workspace">
+  <main id="main-content" class="desktop-workspace">
     <!-- ======================== FENÊTRE HERO ======================== -->
     <section class="hero">
       <div class="container">
@@ -134,6 +146,13 @@
               Sans passer par des agences payantes. Offres vérifiées et adaptées aux étudiants français.
             </p>
 
+            <div class="hero-counter-wrap">
+              <span class="hero-live-badge">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span id="resultsCount" aria-live="polite" data-i18n="resultsLoading">Chargement des offres...</span>
+              </span>
+            </div>
+
             <div class="hero-reassurance">
               <span data-i18n="heroPill1">[✓] Candidature directe entreprise</span>
               <span data-i18n="heroPill2">[✓] Zéro frais cachés</span>
@@ -144,6 +163,8 @@
       </div>
     </section>
 
+    <!-- ======================== POSTE DE TRAVAIL (FILTRES + OFFRES) ======================== -->
+    <div class="workspace-split">
     <!-- ======================== FENÊTRE RECHERCHE & FILTRES ======================== -->
     <section class="search-section" aria-label="Recherche et filtres d'offres" data-i18n-aria="searchSectionAria">
       <div class="container">
@@ -315,12 +336,9 @@
               </div>
             </div>
 
-            <!-- Barre d'état compteur & Reset (toujours visible) -->
-            <div class="filters-footer">
+            <!-- Bouton Reset (affiché uniquement lorsqu'au moins un filtre est actif) -->
+            <div id="filtersFooter" class="filters-footer" hidden>
               <div class="results-meta">
-                <span id="resultsCount" class="results-count" aria-live="polite" data-i18n="resultsLoading">
-                  Chargement des offres...
-                </span>
                 <button type="button" id="resetFiltersBtn" class="btn-reset" data-i18n="resetFilters" hidden>
                   [Réinitialiser]
                 </button>
@@ -335,9 +353,11 @@
     <section id="offres-db" class="offers-section" aria-label="Résultats des offres de stage" data-i18n-aria="offersSectionAria">
       <div class="container">
         <div class="os-window offers-window">
-          <div class="window-titlebar" aria-hidden="true">
-            <span class="window-title" data-i18n="offersWinTitle">📂 offres_stages.db</span>
-            <div class="window-controls">
+          <div class="window-titlebar">
+            <span class="window-title">
+              <span data-i18n="offersWinTitle">📂 offres_stages.db</span><span id="offersHeaderCount" class="window-header-count" aria-live="polite" hidden></span>
+            </span>
+            <div class="window-controls" aria-hidden="true">
               <span class="win-btn">_</span>
               <span class="win-btn">□</span>
               <span class="win-btn win-btn-close">×</span>
@@ -445,13 +465,14 @@
         </div>
       </div>
     </section>
+    </div>
 
     <!-- ======================== FENÊTRE README / MANIFESTE ======================== -->
     <section id="comment-ca-marche" class="why-section">
       <div class="container">
         <div class="os-window">
           <div class="window-titlebar window-titlebar-secondary" aria-hidden="true">
-            <span class="window-title" data-i18n="readmeWinTitle">📄 readme_pourquoi_gratuit.txt</span>
+            <span class="window-title" data-i18n="readmeWinTitle">📄 readme_capstage.txt</span>
             <div class="window-controls">
               <span class="win-btn">_</span>
               <span class="win-btn">□</span>
@@ -460,26 +481,27 @@
           </div>
 
           <div class="window-body">
+            <h2 class="sr-only" data-i18n="readmeHeading">À propos de CapStage.OS</h2>
             <div class="why-grid">
               <div class="why-card">
-                <div class="why-icon" aria-hidden="true">💸 [01]</div>
-                <h3 data-i18n="why1Title">0 € d'agence de placement</h3>
+                <div class="why-icon" aria-hidden="true">🌍 [01]</div>
+                <h3 data-i18n="why1Title">Un radar mondial, mis à jour chaque matin</h3>
                 <p data-i18n="why1Text">
-                  Beaucoup d'organismes facturent entre 500 € et 2 500 € pour trouver un stage à l'étranger. Ici, tu accèdes directement aux pages carrières des entreprises.
+                  Plus besoin d'éplucher des dizaines de jobboards locaux pays par pays : chaque matin, les nouvelles offres de stage en Europe, Amérique du Nord, Asie, Afrique et Océanie sont centralisées au même endroit.
                 </p>
               </div>
               <div class="why-card">
-                <div class="why-icon" aria-hidden="true">🎓 [02]</div>
-                <h3 data-i18n="why2Title">Pensé pour les conventions FR</h3>
+                <div class="why-icon" aria-hidden="true">🎯 [02]</div>
+                <h3 data-i18n="why2Title">Directement chez l'entreprise, sans intermédiaire</h3>
                 <p data-i18n="why2Text">
-                  Chaque offre précise si la convention de stage française tripartite est acceptée ou si des démarches visa simplifiées (VIE, J-1, EIC...) existent.
+                  Chaque lien te renvoie vers le portail carrière officiel de l'entreprise. Pas d'agence de placement payante ni de frais cachés : tu postules directement à la source.
                 </p>
               </div>
               <div class="why-card">
-                <div class="why-icon" aria-hidden="true">⚡ [03]</div>
-                <h3 data-i18n="why3Title">Mis à jour tous les matins</h3>
+                <div class="why-icon" aria-hidden="true">🎓 [03]</div>
+                <h3 data-i18n="why3Title">Pensé pour les étudiants et les conventions FR</h3>
                 <p data-i18n="why3Text">
-                  Plus besoin d'éplucher des dizaines de jobboards locaux à travers le monde : le robot récupère chaque matin de nouvelles offres ouvertes aux internationaux en Europe, Amérique du Nord, Asie, Afrique et ailleurs.
+                  Filtre en quelques secondes par pays, durée, niveau ou langue, et repère rapidement les offres compatibles avec une convention de stage française ou des démarches visa simplifiées (VIE, J-1, EIC...).
                 </p>
               </div>
             </div>
@@ -581,7 +603,7 @@
       <div class="footer-links">
         <span data-i18n="footerStatus">STATUT : 100 % GRATUIT</span>
         <span class="footer-sep" aria-hidden="true">|</span>
-        <span id="appVersion" class="footer-version">BUILD : v1.6</span>
+        <span id="appVersion" class="footer-version">BUILD : v1.7</span>
         <span class="footer-sep" aria-hidden="true">|</span>
         <button type="button" class="footer-link-btn" id="footerOpenModalBtn" data-i18n="footerAlertBtn">
           [CRÉER UNE ALERTE]

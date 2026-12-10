@@ -1295,7 +1295,52 @@ def format_publication_date(raw_date: Any) -> tuple[str, float]:
 # CONNECTEURS ATS PUBLICS (GREENHOUSE, LEVER, ASHBY, SMARTRECRUITERS)
 # =============================================================================
 
-def fetch_greenhouse(company: dict[str, str]) -> list[tuple[dict[str, Any], float]]:
+# Slugs Greenhouse dont l'URL d'embed externe redirige vers une page générique/accueil :
+# on les réécrit vers la vraie page de poste (ou l'embed direct Greenhouse qui ne redirige pas).
+GREENHOUSE_CUSTOM_URL_TEMPLATES: dict[str, str] = {
+    "daangn": "https://careers.daangn.com/jobs/role/{job_id}/",
+    "sendbird": "https://boards.greenhouse.io/embed/job_app?for={slug}&token={job_id}",
+}
+
+
+def normalize_greenhouse_url(slug: str, job_id: Any, absolute_url: str) -> tuple[str, bool]:
+    """
+    Corrige les liens Greenhouse cassés ou redirigés vers une page d'accueil :
+    - Applique les modèles vérifiés pour les slugs connus (ex. Karrot/daangn, Sendbird).
+    - Pour toute URL externe portant `gh_jid=` sur un chemin vide ou `/`, bascule vers
+      `https://job-boards.greenhouse.io/embed/job_app?for={slug}&token={job_id}` (qui affiche
+      la fiche de poste sans déclencher la redirection racine du board).
+    - Laisse intactes les URLs Greenhouse ou carrières dédiées déjà valides.
+    Retourne (url_finale, was_fixed).
+    """
+    clean_url = (absolute_url or "").strip()
+    slug_key = (slug or "").strip().lower()
+    job_id_str = str(job_id or "").strip()
+
+    if not job_id_str or not slug_key:
+        return clean_url, False
+
+    if slug_key in GREENHOUSE_CUSTOM_URL_TEMPLATES:
+        normalized = GREENHOUSE_CUSTOM_URL_TEMPLATES[slug_key].format(
+            slug=slug_key, job_id=job_id_str
+        )
+        return normalized, (normalized != clean_url)
+
+    if clean_url:
+        parsed = urlparse(clean_url)
+        host = (parsed.netloc or "").lower()
+        path = (parsed.path or "").strip()
+        query = (parsed.query or "").lower()
+        if "greenhouse.io" not in host and "gh_jid=" in query and path in {"", "/"}:
+            return (
+                f"https://job-boards.greenhouse.io/embed/job_app?for={slug_key}&token={job_id_str}",
+                True,
+            )
+
+    return clean_url, False
+
+
+def fetch_greenhouse(company: dict[str, str]) -> tuple[list[tuple[dict[str, Any], float]], int]:
     slug = company["slug"]
     company_name = company["name"]
     url = f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true"
@@ -1305,6 +1350,7 @@ def fetch_greenhouse(company: dict[str, str]) -> list[tuple[dict[str, Any], floa
     jobs = resp.json().get("jobs", [])
 
     results: list[tuple[dict[str, Any], float]] = []
+    fixed_urls_count = 0
     for job in jobs:
         title = (job.get("title") or "").strip()
         emp_type = str(job.get("employmentType") or "")
@@ -1327,6 +1373,12 @@ def fetch_greenhouse(company: dict[str, str]) -> list[tuple[dict[str, Any], floa
         conv_fr, visa_ok, remote_ok = detect_badges(title, loc_raw, description, pays)
         date_label, sort_ts = format_publication_date(job.get("updated_at"))
 
+        final_url, was_fixed = normalize_greenhouse_url(
+            slug, job.get("id"), str(job.get("absolute_url") or "")
+        )
+        if was_fixed:
+            fixed_urls_count += 1
+
         offer = {
             "id": f"gh-{slug}-{job.get('id')}",
             "titre": title,
@@ -1343,12 +1395,12 @@ def fetch_greenhouse(company: dict[str, str]) -> list[tuple[dict[str, Any], floa
             "visaFacilite": visa_ok,
             "teletravailPartiel": remote_ok,
             "datePublication": date_label,
-            "url": job.get("absolute_url") or "",
+            "url": final_url,
         }
         if offer["url"]:
             results.append((offer, sort_ts))
 
-    return results
+    return results, fixed_urls_count
 
 
 def fetch_lever(company: dict[str, str]) -> list[tuple[dict[str, Any], float]]:
@@ -2467,6 +2519,7 @@ def main() -> int:
 
     scraped_with_ts: list[tuple[dict[str, Any], float]] = []
     success_boards = 0
+    greenhouse_urls_fixed = 0
 
     for company in companies:
         name = company.get("name", "Unknown")
@@ -2479,7 +2532,8 @@ def main() -> int:
 
         try:
             if ats == "greenhouse":
-                found = fetch_greenhouse(company)
+                found, gh_fixed = fetch_greenhouse(company)
+                greenhouse_urls_fixed += gh_fixed
                 capped = cap_company_offers(found, MAX_OFFERS_PER_COMPANY)
             elif ats == "lever":
                 found = fetch_lever(company)
@@ -2644,6 +2698,7 @@ def main() -> int:
     print("=" * 72)
     print(f"  • Entreprises ATS scannées         : {success_boards}/{len(companies)}")
     print(f"  • Offres ATS retenues              : {ats_kept_count}")
+    print(f"  • Liens Greenhouse normalisés      : {greenhouse_urls_fixed}")
     print(f"  • Offres Emploitic DZ retenues     : {emploitic_kept_count}")
     print(f"  • Offres Adzuna retenues           : {adzuna_kept_count}")
     print(f"  • Offres manuelles fusionnées      : {len(merged_manual)}")
@@ -2691,7 +2746,7 @@ def main() -> int:
         return 0
 
     OUTPUT_OFFERS_PATH.write_text(
-        json.dumps(merged_offers, ensure_ascii=False, indent=2) + "\n",
+        json.dumps(merged_offers, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
     print(f"[SUCCÈS] {OUTPUT_OFFERS_PATH.name} mis à jour avec {len(merged_offers)} offres.")
