@@ -113,6 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
       skipToContent: "Aller au contenu principal",
       navBrandAria: "CapStage - Accueil",
       navOffers: "[OFFRES]",
+      navCvGuides: "[📄 GUIDES CV]",
       navReadme: "[À PROPOS]",
       navAlerts: "[ALERTES EMAIL]",
       langToggleAria: "Passer le site en anglais (Switch to English)",
@@ -129,6 +130,7 @@ document.addEventListener("DOMContentLoaded", () => {
       heroPill1: "[✓] Candidature directe entreprise",
       heroPill2: "[✓] Zéro frais cachés",
       heroPill3: "[✓] Filtre convention française",
+      heroCvCta: "[📄 Modèles de CV par pays (.docx) →]",
 
       searchSectionAria: "Recherche et filtres d'offres",
       searchWinTitle: "🔍 search_internships.exe",
@@ -293,6 +295,7 @@ document.addEventListener("DOMContentLoaded", () => {
       skipToContent: "Skip to main content",
       navBrandAria: "CapStage - Home",
       navOffers: "[OFFERS]",
+      navCvGuides: "[📄 CV GUIDES]",
       navReadme: "[ABOUT]",
       navAlerts: "[EMAIL ALERTS]",
       langToggleAria: "Switch language to French (Passer en français)",
@@ -309,6 +312,7 @@ document.addEventListener("DOMContentLoaded", () => {
       heroPill1: "[✓] Apply directly to companies",
       heroPill2: "[✓] Zero agency fees",
       heroPill3: "[✓] French internship agreement filter",
+      heroCvCta: "[📄 Country CV templates (.docx) →]",
 
       searchSectionAria: "Search and filter internships",
       searchWinTitle: "🔍 search_internships.exe",
@@ -1855,6 +1859,130 @@ document.addEventListener("DOMContentLoaded", () => {
     return opt ? String(opt.textContent || "").trim() : "";
   }
 
+  function getCvLinkForCountry(countryName) {
+    const key = normalizeText(countryName);
+    if (!key) return null;
+
+    if (["etats-unis", "etats unis", "united states", "usa", "canada"].includes(key)) {
+      return {
+        url: "cv.html?model=us-ca",
+        labelFr: "📄 Modèle CV US / Canada →",
+        labelEn: "📄 US / Canada CV template →",
+      };
+    }
+    if (
+      [
+        "royaume-uni",
+        "royaume uni",
+        "united kingdom",
+        "uk",
+        "australie",
+        "australia",
+        "nouvelle-zelande",
+        "nouvelle zelande",
+        "new zealand",
+        "irlande",
+        "ireland",
+      ].includes(key)
+    ) {
+      return {
+        url: "cv.html?model=uk-au",
+        labelFr: "📄 Modèle CV UK / Australie →",
+        labelEn: "📄 UK / Australia CV template →",
+      };
+    }
+    if (["japon", "japan"].includes(key)) {
+      return {
+        url: "cv.html?model=jp",
+        labelFr: "📄 Modèle CV Japon →",
+        labelEn: "📄 Japan CV template →",
+      };
+    }
+    if (["coree du sud", "south korea", "korea"].includes(key)) {
+      return {
+        url: "cv.html?model=kr",
+        labelFr: "📄 Modèle CV Corée du Sud →",
+        labelEn: "📄 South Korea CV template →",
+      };
+    }
+    if (["allemagne", "germany", "suisse", "switzerland", "autriche", "austria"].includes(key)) {
+      return {
+        url: "cv.html?model=dach",
+        labelFr: "📄 Modèle CV Allemagne / Suisse →",
+        labelEn: "📄 Germany / Switzerland CV template →",
+      };
+    }
+    if (["thailande", "thailand"].includes(key)) {
+      return {
+        url: "cv.html?model=sea&sub=th",
+        labelFr: "📄 Modèle CV Thaïlande →",
+        labelEn: "📄 Thailand CV template →",
+      };
+    }
+    if (["malaisie", "malaysia"].includes(key)) {
+      return {
+        url: "cv.html?model=sea&sub=my",
+        labelFr: "📄 Modèle CV Malaisie →",
+        labelEn: "📄 Malaysia CV template →",
+      };
+    }
+    if (["vietnam", "viet nam"].includes(key)) {
+      return {
+        url: "cv.html?model=sea&sub=vn",
+        labelFr: "📄 Modèle CV Vietnam →",
+        labelEn: "📄 Vietnam CV template →",
+      };
+    }
+    if (["indonesie", "indonesia"].includes(key)) {
+      return {
+        url: "cv.html?model=sea&sub=id",
+        labelFr: "📄 Modèle CV Indonésie →",
+        labelEn: "📄 Indonesia CV template →",
+      };
+    }
+    if (["philippines", "cambodge", "cambodia"].includes(key)) {
+      return {
+        url: "cv.html?model=sea",
+        labelFr: "📄 Modèle CV Asie du Sud-Est →",
+        labelEn: "📄 Southeast Asia CV template →",
+      };
+    }
+    if (
+      [
+        "singapour",
+        "singapore",
+        "emirats arabes unis",
+        "united arab emirates",
+        "pays-bas",
+        "pays bas",
+        "netherlands",
+        "suede",
+        "sweden",
+        "danemark",
+        "denmark",
+        "norvege",
+        "norway",
+        "finlande",
+        "finland",
+        "hong kong",
+        "afrique du sud",
+        "south africa",
+      ].includes(key)
+    ) {
+      return {
+        url: "cv.html?model=us-ca",
+        labelFr: "📄 Modèle CV International (ATS) →",
+        labelEn: "📄 International ATS CV template →",
+      };
+    }
+
+    return {
+      url: "cv.html",
+      labelFr: "📄 Voir les modèles de CV →",
+      labelEn: "📄 Browse CV templates →",
+    };
+  }
+
   function renderActiveFiltersBar() {
     if (!activeFiltersBar) return;
 
@@ -1878,6 +2006,7 @@ document.addEventListener("DOMContentLoaded", () => {
       tags.push({
         key: "country",
         label: `${t("activeFilterCountry")}${sep}${formatCountry(countrySelect.value)}`,
+        cvLink: getCvLinkForCountry(countrySelect.value),
       });
     }
     if (domainSelect.value) {
@@ -1924,10 +2053,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const tagsHtml = tags
-      .map(
-        (tag) =>
-          `<button type="button" class="active-filter-tag" data-clear-filter="${escapeHtml(tag.key)}" aria-label="${escapeHtml(`${t("activeFilterRemoveAria")} ${tag.label}`)}">[${escapeHtml(tag.label)} ×]</button>`
-      )
+      .map((tag) => {
+        const tagBtn = `<button type="button" class="active-filter-tag" data-clear-filter="${escapeHtml(tag.key)}" aria-label="${escapeHtml(`${t("activeFilterRemoveAria")} ${tag.label}`)}">[${escapeHtml(tag.label)} ×]</button>`;
+        if (tag.key === "country" && tag.cvLink) {
+          const cvLabel = currentLang === "en" ? tag.cvLink.labelEn : tag.cvLink.labelFr;
+          return `${tagBtn}<a class="active-filter-cv-btn" href="${escapeHtml(tag.cvLink.url)}">${escapeHtml(cvLabel)}</a>`;
+        }
+        return tagBtn;
+      })
       .join("");
 
     activeFiltersBar.innerHTML = `<span class="active-filters-label">${escapeHtml(t("activeFiltersLabel"))}</span>${tagsHtml}`;

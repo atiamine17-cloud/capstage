@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="fr" data-lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CapStage.OS — Guides &amp; Modèles de CV Internationaux</title>
+  <meta
+    name="description"
+    content="Guides et structures de CV internationaux pour étudiants français : États-Unis, Canada, Royaume-Uni, Australie, Japon (Rirekisho), Corée du Sud (Iryeokseo), Allemagne et Suisse (Lebenslauf)."
+  />
+
+  <meta property="og:title" content="Adapte ton CV aux codes du pays visé — CapStage.OS" />
+  <meta
+    property="og:description"
+    content="5 standards de CV internationaux expliqués (US/Canada, UK/Australie, Japon, Corée du Sud, Allemagne/Suisse) avec aperçus structurels et squelettes prêts à copier."
+  />
+  <meta property="og:type" content="website" />
+
+  <!-- Polices Rétro OS / Y2K Webcore : VT323, Space Mono & Syne -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@600;700;800&family=VT323&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css" />
+  </noscript>
+  <link rel="stylesheet" href="style.css?v=1.8" />
+
+  <!-- Microsoft Clarity -->
+  <script type="text/javascript">
+    (function(c,l,a,r,i,t,y){
+        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+    })(window, document, "clarity", "script", "zluk907f3u");
+  </script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link" data-i18n="skipToContent">Aller au contenu principal</a>
+
+  <!-- ======================== BARRE DE MENU SYSTÈME (NAVBAR) ======================== -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="index.html" class="brand" aria-label="CapStage - Retour aux offres" data-i18n-aria="navBrandAria">
+        <span class="brand-logo" aria-hidden="true">💾</span>
+        <span class="brand-name">CAP<span>STAGE</span>.OS</span>
+      </a>
+
+      <nav class="navbar-actions">
+        <a href="index.html#offres-db" class="nav-link nav-link-cv" data-i18n="navOffers">[OFFRES]</a>
+        <a href="cv.html" class="nav-link nav-cv-highlight is-active hide-mobile" aria-current="page" data-i18n="navCvGuides">[📄 GUIDES CV]</a>
+        <a href="index.html#comment-ca-marche" class="nav-link hide-mobile" data-i18n="navReadme">[À PROPOS]</a>
+
+        <!-- Sélecteur de langue Rétro OS [FR | EN] -->
+        <button
+          type="button"
+          class="lang-toggle"
+          id="langToggleBtn"
+          aria-label="Switch language to English"
+        >
+          [<span class="lang-choice is-active" data-lang-choice="fr">FR</span><span class="lang-sep">|</span><span class="lang-choice" data-lang-choice="en">EN</span>]
+        </button>
+
+        <button type="button" class="btn btn-primary btn-sm" id="openModalBtn">
+          <span data-i18n="navAlerts">[ALERTES EMAIL]</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="desktop-workspace cv-workspace">
+    <!-- ======================== FENÊTRE HERO COMPACTE : cv_studio.exe ======================== -->
+    <section class="cv-hero-section">
+      <div class="container">
+        <div class="os-window cv-hero-window">
+          <div class="window-titlebar" aria-hidden="true">
+            <span class="window-title" data-i18n="cvHeroWinTitle">🗂️ cv_studio.exe</span>
+            <div class="window-controls">
+              <span class="win-btn">_</span>
+              <span class="win-btn">□</span>
+              <span class="win-btn win-btn-close">×</span>
+            </div>
+          </div>
+
+          <div class="window-body cv-hero-inner">
+            <div class="hero-badge">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span data-i18n="cvHeroBadge">STUDIO CV INTERNATIONAL • 6 STANDARDS</span>
+            </div>
+
+            <h1 class="hero-title cv-hero-title" data-i18n="cvHeroTitle">
+              Adapte ton CV aux codes du pays visé.
+            </h1>
+
+            <p class="hero-subtitle cv-hero-subtitle" data-i18n="cvHeroSubtitle">
+              Un CV français classique (photo, âge, 2 colonnes Canva) est souvent rejeté automatiquement à l'étranger. Choisis ta zone pour voir les vraies règles locales et copier une structure prête à remplir.
+            </p>
+
+            <!-- Sélecteur des 5 modèles (rail horizontal tactile sur mobile) -->
+            <div
+              id="cvModelSelector"
+              class="region-shortcuts cv-selector-bar"
+              role="group"
+              aria-label="Choisir un modèle de CV par pays"
+              data-i18n-aria="cvSelectorAria"
+            ></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================== FENÊTRE PRINCIPALE : modele_cv.doc ======================== -->
+    <section id="cvDocSection" class="cv-doc-section" aria-live="polite">
+      <div class="container">
+        <div class="os-window cv-doc-window">
+          <div class="window-titlebar">
+            <span class="window-title" id="cvDocWinTitle">📄 modele_cv_us-ca.doc</span>
+            <div class="window-controls" aria-hidden="true">
+              <span class="win-btn">_</span>
+              <span class="win-btn">□</span>
+              <span class="win-btn win-btn-close">×</span>
+            </div>
+          </div>
+
+          <div class="window-body" id="cvModelContent"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ETAPE 2 : COMPARATEUR INTERACTIF -->
+    <section id="cvComparatorMount" class="cv-comparator-slot" hidden></section>
+  </main>
+
+  <!-- ======================== BARRE D'ÉTAT SYSTÈME (FOOTER) ======================== -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <strong>[CAPSTAGE.OS]</strong> <span data-i18n="footerDesc">— Agrégateur indépendant de stages à l'étranger pour étudiants français.</span>
+      </div>
+      <div class="footer-links">
+        <span data-i18n="footerStatus">STATUT : 100 % GRATUIT</span>
+        <span class="footer-sep" aria-hidden="true">|</span>
+        <span id="appVersion" class="footer-version">BUILD : v1.8</span>
+        <span class="footer-sep" aria-hidden="true">|</span>
+        <button type="button" class="footer-link-btn" id="footerOpenModalBtn" data-i18n="footerAlertBtn">
+          [CRÉER UNE ALERTE]
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================== MODALE CAPTURE D'E-MAIL ======================== -->
+  <div
+    id="alertModal"
+    class="modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalTitle"
+    hidden
+  >
+    <div class="os-window modal-card">
+      <div class="window-titlebar">
+        <span class="window-title" data-i18n="modalWinTitle">📧 subscribe_alert.exe</span>
+        <div class="window-controls">
+          <span class="win-btn" aria-hidden="true">_</span>
+          <span class="win-btn" aria-hidden="true">□</span>
+          <button
+            type="button"
+            class="win-btn win-btn-close modal-close"
+            id="closeModalBtn"
+            aria-label="Fermer la fenêtre"
+            data-i18n-aria="modalCloseAria"
+          >
+            ×
+          </button>
+        </div>
+      </div>
+
+      <div class="window-body">
+        <div class="modal-header">
+          <span class="section-tag" data-i18n="modalTag">ALERTE PERSONNALISÉE</span>
+          <h2 id="modalTitle" data-i18n="modalTitle">Recevoir les nouvelles offres</h2>
+          <p data-i18n="modalDesc">
+            Dis-moi ce que tu cherches : je t'envoie gratuitement les meilleures offres vérifiées dès qu'elles sont publiées.
+          </p>
+        </div>
+
+        <form
+          class="lead-form"
+          action="https://formspree.io/f/mppdgjzy"
+          method="POST"
+        >
+          <input type="hidden" name="source_formulaire" value="modale_cv_studio" />
+
+          <div class="form-group">
+            <label for="modalEmail" data-i18n="modalEmailLabel">Ton adresse e-mail *</label>
+            <input
+              type="email"
+              id="modalEmail"
+              name="email"
+              placeholder="prenom.nom@ecole.fr"
+              data-i18n-placeholder="modalEmailPlaceholder"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="modalCountry" data-i18n="modalCountryLabel">Pays souhaité *</label>
+            <input
+              type="text"
+              id="modalCountry"
+              name="pays_souhaite"
+              placeholder="Ex. Japon, États-Unis, Corée, Suisse..."
+              data-i18n-placeholder="modalCountryPlaceholder"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="modalDomain" data-i18n="modalDomainLabel">Domaine *</label>
+            <select id="modalDomain" name="domaine" required>
+              <option value="" disabled selected data-i18n="formDomainPlaceholder">Choisir un domaine</option>
+              <option value="Informatique">Informatique &amp; Tech</option>
+              <option value="Business Development">Business Development</option>
+              <option value="Marketing">Marketing</option>
+              <option value="Design">Design</option>
+              <option value="Jeux Vidéo">Jeux Vidéo</option>
+              <option value="Transport & Logistique">Transport &amp; Logistique</option>
+              <option value="Finance">Finance</option>
+              <option value="Autre">Autre</option>
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" data-i18n="modalSubmitBtn">
+            Activer mon alerte gratuite →
+          </button>
+          <p class="form-disclaimer" data-i18n="modalDisclaimer">Zéro spam • Désinscription libre à tout moment.</p>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="cv.js?v=1.8"></script>
+</body>
+</html>

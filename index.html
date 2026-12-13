@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- RÈGLE PROJET : Incrémenter le numéro de version dans #appVersion (BUILD : v1.7 -> +0.1, ex. v1.8) à chaque modification du site. -->
+<!-- RÈGLE PROJET : Incrémenter le numéro de version dans #appVersion (BUILD : v1.8 -> +0.1, ex. v1.9) à chaque modification du site. -->
 <html lang="fr" data-lang="fr">
 <head>
   <meta charset="UTF-8" />
@@ -37,7 +37,7 @@
   <noscript>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css" />
   </noscript>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=1.8" />
 
   <!-- =====================================================================
        SUIVI ANALYTICS (Microsoft Clarity / Google Analytics 4)
@@ -78,6 +78,7 @@
 
       <nav class="navbar-actions">
         <a href="#offres-db" class="nav-link hide-mobile" data-i18n="navOffers">[OFFRES]</a>
+        <a href="cv.html" class="nav-link nav-link-cv nav-cv-highlight" data-i18n="navCvGuides">[📄 GUIDES CV]</a>
         <a href="#comment-ca-marche" class="nav-link hide-mobile" data-i18n="navReadme">[À PROPOS]</a>
 
         <!-- Sélecteur de langue Rétro OS [FR | EN] -->
@@ -157,6 +158,12 @@
               <span data-i18n="heroPill1">[✓] Candidature directe entreprise</span>
               <span data-i18n="heroPill2">[✓] Zéro frais cachés</span>
               <span data-i18n="heroPill3">[✓] Filtre convention française</span>
+            </div>
+
+            <div class="hero-cv-cta-wrap">
+              <a href="cv.html" class="btn btn-secondary btn-sm hero-cv-cta" data-i18n="heroCvCta">
+                [📄 Modèles de CV par pays (.docx) →]
+              </a>
             </div>
           </div>
         </div>
@@ -603,7 +610,7 @@
       <div class="footer-links">
         <span data-i18n="footerStatus">STATUT : 100 % GRATUIT</span>
         <span class="footer-sep" aria-hidden="true">|</span>
-        <span id="appVersion" class="footer-version">BUILD : v1.7</span>
+        <span id="appVersion" class="footer-version">BUILD : v1.8</span>
         <span class="footer-sep" aria-hidden="true">|</span>
         <button type="button" class="footer-link-btn" id="footerOpenModalBtn" data-i18n="footerAlertBtn">
           [CRÉER UNE ALERTE]
@@ -717,6 +724,6 @@
     [↑ Filtres]
   </button>
 
-  <script src="script.js"></script>
+  <script src="script.js?v=1.8"></script>
 </body>
 </html>
