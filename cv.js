@@ -1935,6 +1935,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "Jeux Vidéo": "Video Games",
     "Transport & Logistique": "Transport & Logistics",
     Finance: "Finance",
+    "Mode & Luxe": "Fashion & Luxury",
     Autre: "Other",
   };
 

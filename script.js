@@ -166,6 +166,7 @@ document.addEventListener("DOMContentLoaded", () => {
       suggestMarketing: "[Marketing]",
       suggestIT: "[Informatique]",
       suggestFinance: "[Finance]",
+      suggestFashion: "[Mode & Luxe]",
 
       filterSearchLabel: "Recherche mot-clé",
       filterSearchPlaceholder: "Poste, entreprise, ville (ex. Tokyo, Casablanca...)",
@@ -236,6 +237,7 @@ document.addEventListener("DOMContentLoaded", () => {
       badgeDurationUnspecified: "⏳ Durée non précisée",
       badgeLangKorean: "🌐 Annonce en coréen",
       badgeLangJapanese: "🌐 Annonce en japonais",
+      badgeLangChinese: "🌐 Annonce en chinois",
       durationNoticeStrict: "🗓️ {exact} offre(s) confirmée(s) « {duration} » affichée(s).",
       durationNoticeExpanded:
         "🗓️ {exact} offre(s) confirmée(s) « {duration} » en tête + {unspec} à durée non précisée.",
@@ -372,6 +374,7 @@ document.addEventListener("DOMContentLoaded", () => {
       suggestMarketing: "[Marketing]",
       suggestIT: "[Software / IT]",
       suggestFinance: "[Finance]",
+      suggestFashion: "[Fashion & Luxury]",
 
       filterSearchLabel: "Keyword search",
       filterSearchPlaceholder: "Role, company, city (e.g. Tokyo, Casablanca...)",
@@ -442,6 +445,7 @@ document.addEventListener("DOMContentLoaded", () => {
       badgeDurationUnspecified: "⏳ Duration not specified",
       badgeLangKorean: "🌐 Korean posting",
       badgeLangJapanese: "🌐 Japanese posting",
+      badgeLangChinese: "🌐 Chinese posting",
       durationNoticeStrict: "🗓️ Showing {exact} confirmed “{duration}” internship(s).",
       durationNoticeExpanded:
         "🗓️ {exact} confirmed “{duration}” internship(s) first + {unspec} with unspecified duration.",
@@ -583,6 +587,13 @@ document.addEventListener("DOMContentLoaded", () => {
     Mali: "Mali",
     "Burkina Faso": "Burkina Faso",
     Éthiopie: "Ethiopia",
+    Zambie: "Zambia",
+    "RD Congo": "DR Congo",
+    Botswana: "Botswana",
+    Namibie: "Namibia",
+    Mozambique: "Mozambique",
+    Angola: "Angola",
+    Zimbabwe: "Zimbabwe",
     // Europe
     "Royaume-Uni": "United Kingdom",
     Espagne: "Spain",
@@ -656,6 +667,13 @@ document.addEventListener("DOMContentLoaded", () => {
     Mali: "Afrique",
     "Burkina Faso": "Afrique",
     Éthiopie: "Afrique",
+    Zambie: "Afrique",
+    "RD Congo": "Afrique",
+    Botswana: "Afrique",
+    Namibie: "Afrique",
+    Mozambique: "Afrique",
+    Angola: "Afrique",
+    Zimbabwe: "Afrique",
     "Royaume-Uni": "Europe",
     Espagne: "Europe",
     Allemagne: "Europe",
@@ -727,6 +745,13 @@ document.addEventListener("DOMContentLoaded", () => {
     Mali: "ml",
     "Burkina Faso": "bf",
     Éthiopie: "et",
+    Zambie: "zm",
+    "RD Congo": "cd",
+    Botswana: "bw",
+    Namibie: "na",
+    Mozambique: "mz",
+    Angola: "ao",
+    Zimbabwe: "zw",
     France: "fr",
     "Royaume-Uni": "gb",
     Espagne: "es",
@@ -838,6 +863,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "Transport & Logistique": "Transport & Logistics",
     "Supply Chain": "Transport & Logistics",
     Finance: "Finance",
+    "Mode & Luxe": "Fashion & Luxury",
     Autre: "Other",
   };
 
@@ -1354,6 +1380,33 @@ document.addEventListener("DOMContentLoaded", () => {
       "sustainability",
       "developpement durable",
     ],
+    // Mode & Luxe / Beauté / Retail
+    [
+      "mode",
+      "fashion",
+      "luxe",
+      "luxury",
+      "merchandising",
+      "visual merchandising",
+      "stylisme",
+      "stylist",
+      "textile",
+      "apparel",
+      "pret-a-porter",
+      "rtw",
+      "beaute",
+      "beauty",
+      "cosmetiques",
+      "cosmetics",
+      "retail",
+      "travel retail",
+      "boutique",
+      "showroom",
+      "maroquinerie",
+      "joaillerie",
+      "buying",
+      "couture",
+    ],
   ];
 
   const WHOLE_WORD_REGEX_CACHE = new Map();
@@ -1491,6 +1544,32 @@ document.addEventListener("DOMContentLoaded", () => {
         "backend",
         "product",
         "it",
+      ],
+    },
+    // Mode & Luxe / Stylisme / ESMOD / IFM
+    {
+      triggers: ["mode", "fashion", "luxe", "luxury", "stylis", "textil", "esmod", "ifm"],
+      keywords: [
+        "mode",
+        "fashion",
+        "luxe",
+        "luxury",
+        "merchandising",
+        "visual merchandising",
+        "stylist",
+        "textile",
+        "apparel",
+        "rtw",
+        "beauty",
+        "cosmetics",
+        "retail",
+        "travel retail",
+        "boutique",
+        "showroom",
+        "buying",
+        "couture",
+        "brand",
+        "product development",
       ],
     },
   ];
@@ -1824,6 +1903,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (/[\u3040-\u30ff]/.test(title) || (/[\u4e00-\u9faf]/.test(title) && offer && offer.pays === "Japon")) {
       return "badgeLangJapanese";
     }
+    if (/实习/.test(title) || (/[\u4e00-\u9faf]/.test(title) && offer && offer.pays === "Chine")) {
+      return "badgeLangChinese";
+    }
     return null;
   }
 
@@ -2122,6 +2204,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const pattern = LANGUAGE_PATTERNS[lang];
     if (!pattern) return true;
+    if (lang === "ja" && /[\u3040-\u30ff]/.test(String(offer.titre || ""))) {
+      return true;
+    }
     const languesRaw = Array.isArray(offer.langues)
       ? offer.langues.join(" ")
       : offer.langues || "";
@@ -2203,6 +2288,8 @@ document.addEventListener("DOMContentLoaded", () => {
         "new zealand",
         "irlande",
         "ireland",
+        "afrique du sud",
+        "south africa",
       ].includes(key)
     ) {
       return {
@@ -2285,8 +2372,16 @@ document.addEventListener("DOMContentLoaded", () => {
         "finlande",
         "finland",
         "hong kong",
-        "afrique du sud",
-        "south africa",
+        "bresil",
+        "brazil",
+        "mexique",
+        "mexico",
+        "colombie",
+        "colombia",
+        "chili",
+        "chile",
+        "argentine",
+        "argentina",
       ].includes(key)
     ) {
       return {

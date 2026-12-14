@@ -80,7 +80,7 @@ ADZUNA_INTERN_TITLE_RE = re.compile(
 # =============================================================================
 
 # Termes de stage non ambigus (toutes langues hors mot isolé "stage", sensible à l'anglais)
-# Note : les termes CJK/Hangul (インターン, 인턴) sont placés hors \b...\b car les caractères adjacents sont aussi \w en Unicode.
+# Note : les termes CJK/Hangul (インターン, 인턴, 实习生, 实习) sont placés hors \b...\b car les caractères adjacents sont aussi \w en Unicode.
 UNAMBIGUOUS_INTERN_RE = re.compile(
     r"(?:\b("
     r"intern|interns|internship|internships|"
@@ -90,7 +90,7 @@ UNAMBIGUOUS_INTERN_RE = re.compile(
     r"student\s+worker|student\s+intern|graduate\s+intern|"
     r"vacationer|vacation\s+student|vacation\s+work|learnership|summer\s+clerk(?:ship)?|student\s+placement|"
     r"becario|becaria|prácticas|practicas|estágio|estagio|tirocinio|tirocinante|afstudeerstage|meewerkstage"
-    r")\b|インターン|인턴)",
+    r")\b|インターン|인턴|实习生|实习)",
     re.IGNORECASE,
 )
 
@@ -104,7 +104,7 @@ INTERN_TITLE_POSITIVE_RE = re.compile(
     r"student\s+worker|student\s+intern|graduate\s+intern|"
     r"vacationer|vacation\s+student|vacation\s+work|learnership|summer\s+clerk(?:ship)?|student\s+placement|"
     r"becario|becaria|prácticas|practicas|estágio|estagio|tirocinio|tirocinante|afstudeerstage|meewerkstage"
-    r")\b|インターン|인턴)",
+    r")\b|インターン|인턴|实习生|实习)",
     re.IGNORECASE,
 )
 
@@ -128,15 +128,19 @@ FRENCH_OR_DUTCH_STAGE_RE = re.compile(
 
 # Exclut les postes CDI encadrant des stagiaires, les profils seniors et les contrats hors stage
 INTERN_TITLE_NEGATIVE_RE = re.compile(
+    r"(?:"
     r"\b("
-    r"intern(?:ship)?s?\s+(?:program\s+manager|manager|coordinator|recruiter|recruiting|talent|partner|lead|leader|supervisor|advisor|specialist|director|head)|"
-    r"(?:campus|university|early\s+careers?|early\s+talent|student|stagiaires?)\s+(?:program\s+manager|manager|coordinator|recruiter|recruiting|talent|partner|lead|leader|supervisor|advisor|specialist|director|head)|"
+    r"intern(?:ship)?s?\s+(?:program\s+manager|manager|coordinator|recruiter|recruiting|talent|partner|lead|leader|supervisor|advisor|adviser|specialist|director|head)|"
+    r"(?:campus|university|early\s+careers?|early\s+talent|student|stagiaires?)\s+(?:program\s+manager|manager|coordinator|recruiter|recruiting|talent|partner|lead|leader|supervisor|advisor|adviser|specialist|director|head)|"
     r"recruiter|recruiting|coordinator,\s*university|"
     r"senior|sr\.?|staff|principal|director|vp|vice\s+president|head\s+of|chief|team\s+lead|tech\s+lead|lead\s+engineer|lead\s+developer|engineer\s+ii|engineer\s+iii|specialist\s+ii|"
     r"alternance|alternant|alternante|apprentissage|apprenti|apprentie|apprentice|apprenticeship|contrat\s+pro|contrat\s+de\s+professionnalisation|"
     r"cdd|freelance|independent\s+contractor|contractor|festanstellung|unbefristet|permanent\s+role|permanent\s+position|permanent\s+contract|v\.?i\.?e\.?|"
-    r"(?:veterinary|vet|medical|surgical|dental|clinical|pharmacy|postdoctoral|post[\s-]?doc)\s+intern(?:ship)?s?"
-    r")\b",
+    r"veterinary|nursing|post[\s-]?doc(?:toral)?|"
+    r"(?:vet|nurse|pharmacist|pharmacy|dental|medical|surgical|clinical|psychiatric)\s+(?:[a-z]+\s+)?intern(?:ship)?s?"
+    r")\b"
+    r"|\b(?:adviser|advisor|coordinator|manager|officer|specialist)\s*[\(\-–,:]\s*internships?\b"
+    r")",
     re.IGNORECASE,
 )
 
@@ -442,15 +446,24 @@ CONVENTION_FRIENDLY_COUNTRIES = {
 KNOWN_CITIES: list[tuple[re.Pattern[str], str, str]] = [
     # --- ASIE ---
     # Chine
-    (re.compile(r"\bshanghai\b", re.I), "Shanghai", "Chine"),
-    (re.compile(r"\bbeijing\b|\bpékin\b|\bpekin\b", re.I), "Pékin", "Chine"),
-    (re.compile(r"\bshenzhen\b", re.I), "Shenzhen", "Chine"),
-    (re.compile(r"\bguangzhou\b|\bcanton\b", re.I), "Guangzhou", "Chine"),
-    (re.compile(r"\bhangzhou\b", re.I), "Hangzhou", "Chine"),
-    (re.compile(r"\bchengdu\b", re.I), "Chengdu", "Chine"),
-    (re.compile(r"\bqingdao\b", re.I), "Qingdao", "Chine"),
-    (re.compile(r"\bsuzhou\b", re.I), "Suzhou", "Chine"),
-    (re.compile(r"\bnanjing\b", re.I), "Nanjing", "Chine"),
+    (re.compile(r"\bshanghai\b|上海", re.I), "Shanghai", "Chine"),
+    (re.compile(r"\bbeijing\b|\bpékin\b|\bpekin\b|北京", re.I), "Pékin", "Chine"),
+    (re.compile(r"\bshenzhen\b|深圳", re.I), "Shenzhen", "Chine"),
+    (re.compile(r"\bguangzhou\b|\bcanton\b|广州", re.I), "Guangzhou", "Chine"),
+    (re.compile(r"\bhangzhou\b|杭州", re.I), "Hangzhou", "Chine"),
+    (re.compile(r"\bchengdu\b|成都", re.I), "Chengdu", "Chine"),
+    (re.compile(r"\bqingdao\b|青岛", re.I), "Qingdao", "Chine"),
+    (re.compile(r"\bsuzhou\b|苏州", re.I), "Suzhou", "Chine"),
+    (re.compile(r"\bnanjing\b|南京", re.I), "Nanjing", "Chine"),
+    (re.compile(r"\btianjin\b|天津", re.I), "Tianjin", "Chine"),
+    (re.compile(r"\bwuhan\b|武汉", re.I), "Wuhan", "Chine"),
+    (re.compile(r"\bchongqing\b|重庆", re.I), "Chongqing", "Chine"),
+    (re.compile(r"\bxi['’]?an\b|西安", re.I), "Xi'an", "Chine"),
+    (re.compile(r"\bxiamen\b|厦门", re.I), "Xiamen", "Chine"),
+    (re.compile(r"\bdalian\b|大连", re.I), "Dalian", "Chine"),
+    (re.compile(r"\bwuxi\b|无锡", re.I), "Wuxi", "Chine"),
+    (re.compile(r"\bningbo\b|宁波", re.I), "Ningbo", "Chine"),
+    (re.compile(r"\bhefei\b|合肥", re.I), "Hefei", "Chine"),
     # Japon
     (re.compile(r"\btokyo\b|\bshibuya\b|\bminato(?:-ku)?\b|\broppongi\b|\bshinjuku\b|\bchiyoda(?:-ku)?\b|\bshinagawa\b|\bmeguro\b|東京|渋谷|港区|六本木|新宿", re.I), "Tokyo", "Japon"),
     (re.compile(r"\bosaka\b|大阪", re.I), "Osaka", "Japon"),
@@ -668,7 +681,7 @@ KNOWN_CITIES: list[tuple[re.Pattern[str], str, str]] = [
 
 COUNTRY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     # Asie & Moyen-Orient
-    (re.compile(r"\b(china|chine|prc)\b", re.I), "Chine"),
+    (re.compile(r"\b(china|chine|prc)\b|中国", re.I), "Chine"),
     (re.compile(r"\b(japan|japon)\b|日本", re.I), "Japon"),
     (re.compile(r"\b(south\s+korea|republic\s+of\s+korea|korea|corée)\b|대한민국|한국", re.I), "Corée du Sud"),
     (re.compile(r"\b(vietnam|viet\s+nam)\b", re.I), "Vietnam"),
@@ -778,6 +791,27 @@ GAMING_COMPANIES = {
 }
 
 
+# Maisons / groupes Mode, Beauté & Luxe : leurs stages cœur métier remontent en "Mode & Luxe"
+FASHION_COMPANIES = {
+    "lvmh",
+    "h&m group",
+    "khaite",
+    "alo yoga",
+    "amorepacific",
+    "case agency",
+    "love, bonito",
+    "retrofête",
+    "retrofete",
+    "luxasia",
+    "lamour",
+    "o my bag",
+    "pickle",
+    "sephora",
+    "hugo boss",
+    "christian dior",
+}
+
+
 # =============================================================================
 # FONCTIONS DE PARSING & HEURISTIQUES MÉTIER
 # =============================================================================
@@ -832,6 +866,32 @@ def get_region_for_country(country_fr: str) -> str:
     return COUNTRY_REGIONS.get(country_fr, "Europe")
 
 
+HOMONYM_CITIES = {"Cambridge", "Perth", "Victoria"}
+NORTH_AMERICA_LONDON_RE = re.compile(
+    r"\b(?:ontario|kentucky|ohio)\b|(?:,\s*|\b)(?-i:ON|KY|OH)\b",
+    re.IGNORECASE,
+)
+GENERIC_COUNTRY_CITY_NAMES = {
+    "us",
+    "usa",
+    "u.s.",
+    "u.s.a.",
+    "uk",
+    "u.k.",
+    "united kingdom",
+    "deutschland",
+    "germany",
+    "australia",
+    "south africa",
+    "malaysia",
+    "indonesia",
+    "united states",
+    "ireland",
+    "india",
+}
+FAKE_TEST_COMPANIES = {"ats test", "test company"}
+
+
 def _parse_single_chunk(chunk: str, iso_country: str = "") -> tuple[str, str, str, str] | None:
     """Extrait (ville, pays_fr, drapeau, region) pour un segment géographique."""
     iso_clean = (iso_country or "").strip().lower()
@@ -844,10 +904,14 @@ def _parse_single_chunk(chunk: str, iso_country: str = "") -> tuple[str, str, st
     # 1. Ville internationale connue
     for city_re, city_fr, country_fr in KNOWN_CITIES:
         if city_re.search(chunk):
-            # Si un code ISO explicite contredit un homonyme éventuel, priorité au code ISO valide
+            # Autorise l'override par iso_country uniquement pour les villes homonymes explicites
+            # (et Londres seulement si Ontario/ON, Kentucky/KY ou Ohio/OH est explicitement mentionné)
             if iso_clean and iso_clean in ISO_COUNTRY_MAP:
                 iso_mapped = ISO_COUNTRY_MAP[iso_clean]
-                if iso_mapped != country_fr:
+                allow_iso_override = city_fr in HOMONYM_CITIES or (
+                    city_fr == "Londres" and bool(NORTH_AMERICA_LONDON_RE.search(chunk))
+                )
+                if allow_iso_override and iso_mapped != country_fr:
                     country_fr = iso_mapped
             return (
                 city_fr,
@@ -874,6 +938,8 @@ def _parse_single_chunk(chunk: str, iso_country: str = "") -> tuple[str, str, st
     city = re.sub(r"^(remote\s*[-–:]\s*)", "", city, flags=re.I).strip()
     if not city or city.lower() in {"remote", "hybrid", "onsite", "on-site"}:
         city = "Télétravail" if "remote" in chunk.lower() else detected_country
+    elif city.lower() in GENERIC_COUNTRY_CITY_NAMES:
+        city = detected_country
 
     return (
         city,
@@ -881,6 +947,21 @@ def _parse_single_chunk(chunk: str, iso_country: str = "") -> tuple[str, str, st
         COUNTRY_FLAGS.get(detected_country, "🌍"),
         get_region_for_country(detected_country),
     )
+
+
+def _extract_known_city_from_title(title: str) -> tuple[str, str, str, str] | None:
+    """Résout une grande ville internationale explicitement présente dans l'intitulé du poste."""
+    if not title or FRANCE_LOCATIONS_RE.search(title):
+        return None
+    for city_re, city_fr, country_fr in KNOWN_CITIES:
+        if city_re.search(title):
+            return (
+                city_fr,
+                country_fr,
+                COUNTRY_FLAGS.get(country_fr, "🌍"),
+                get_region_for_country(country_fr),
+            )
+    return None
 
 
 def parse_foreign_location(raw_location: str, iso_country: str = "") -> tuple[str, str, str, str] | None:
@@ -941,7 +1022,10 @@ def classify_domain(
         r"compensation\s+&\s+benefits|learning\s+(?:and|&)\s+development|employer\s+branding"
         r")\b",
         title_lower,
-    ) and not re.search(r"\b(hris|workday|software|data\s+scien|machine\s+learning|developer)\b", title_lower):
+    ) and not re.search(
+        r"\b(hris|workday|forward\s+deployed|engineer|developer|software|data|analytics|tech|machine\s+learning)\b",
+        title_lower,
+    ):
         return "Autre"
 
     if re.search(
@@ -964,7 +1048,7 @@ def classify_domain(
     ) and not re.search(r"\b(software|data\s+scien|machine\s+learning|full[\s-]?stack|front[\s-]?end|back[\s-]?end|devops|embedded\s+software)\b", title_lower):
         return "Autre"
 
-    # 1. JEUX VIDÉO (Titre explicite ou studio gaming hors fonctions support)
+    # 1. JEUX VIDÉO (Studio gaming hors fonctions support, ou titre explicite Jeux Vidéo)
     is_corporate_non_gaming = bool(
         re.search(
             r"\b(finance|accounting|tax|audit|treasury|legal|counsel|payroll|\bhr\b|human\s+resources|recruiting|talent\s+acquisition)\b",
@@ -980,16 +1064,44 @@ def classify_domain(
         r"3d\s+character|game\s+art|narrative\s+design|game\s+design(?:er)?|shader|vfx"
         r")\b",
         title_lower,
-    ) or (
-        not re.search(r"\b(finance|accounting|tax|marketing|sales|legal|\bhr\b|supply\s+chain|logistics)\b", title_lower)
-        and re.search(
-            r"\b(gameplay|level\s+design|unreal\s+engine|unity\s+3d|game\s+engine|game\s+development|3d\s+character|game\s+art|narrative\s+design)\b",
-            desc_snippet,
-        )
     ):
         return "Jeux Vidéo"
 
-    # 2. DESIGN (Titre d'abord)
+    # 1b. MODE & LUXE (Maisons mode/beauté/luxe hors IT/support pur, ou titre explicite mode/luxe)
+    is_non_fashion_core = bool(
+        re.search(
+            r"\b("
+            r"software|developer|data\s+engineer|machine\s+learning|devops|cybersecurity|"
+            r"legal|counsel|accounting|tax|audit|payroll|human\s+resources|\bhr\b"
+            r")\b",
+            role_text,
+        )
+    )
+    if comp_lower in FASHION_COMPANIES and not is_non_fashion_core:
+        return "Mode & Luxe"
+
+    fashion_title_re = re.compile(
+        r"\b("
+        r"fashion|apparel|luxury|luxe|menswear|womenswear|\brtw\b|ready[\s-]?to[\s-]?wear|"
+        r"pr[eê]t[\s-]?[aà][\s-]?porter|visual\s+merchandising|merchandising|textile|garment|"
+        r"stylist|styling|showroom|couture|footwear|sneakers|eyewear|jewelry|joaillerie|"
+        r"horlogerie|watchmaking|leather\s+goods|maroquinerie|cosmetics|fragrance|parfums|"
+        r"atelier|pattern\s+maker|mod[eé]liste|travel\s+retail|retail\s+management|boutique|beauty\s+marketing"
+        r")\b"
+    )
+    if fashion_title_re.search(title_lower):
+        return "Mode & Luxe"
+
+    if re.search(
+        r"\b(product\s+development|buying|buyer|brand|events|digital\s+intern)\b",
+        title_lower,
+    ) and re.search(
+        r"\b(luxury\s+fashion|fashion\s+design|apparel|womenswear|menswear|garment|textile|beauty\s+luxury|parfums\s+christian\s+dior)\b",
+        desc_snippet,
+    ):
+        return "Mode & Luxe"
+
+    # 2. DESIGN (Titre d'abord — avant le fallback description Jeux Vidéo pour ne pas dérouter Motion/Product Designer)
     design_re = re.compile(
         r"\b("
         r"ui|ux|ui/ux|ux/ui|product\s+design(?:er)?|graphic\s+design(?:er)?|"
@@ -1001,12 +1113,23 @@ def classify_domain(
     if design_re.search(title_lower):
         return "Design"
 
+    # 2b. Fallback description Jeux Vidéo (uniquement si le titre n'est pas Design ni une fonction support)
+    if (
+        not re.search(r"\b(finance|accounting|tax|marketing|sales|legal|\bhr\b|supply\s+chain|logistics)\b", title_lower)
+        and re.search(
+            r"\b(gameplay|level\s+design|unreal\s+engine|unity\s+3d|game\s+engine|game\s+development|3d\s+character|game\s+art|narrative\s+design)\b",
+            desc_snippet,
+        )
+    ):
+        return "Jeux Vidéo"
+
     # 3. FINANCE (Titre d'abord — avant Transport/Opérations pour capter Treasury/Tax/Financial Operations & Trading)
     finance_re = re.compile(
         r"\b("
         r"finance|financial|fp&a|accounting|accountant|comptabilit[eé]|audit|tax|fiscaal|"
         r"treasury|actuarial|investment|investor|controller|controlling|corporate\s+development|"
         r"quant|quantitative|trading|trader|credit|enterprise\s+risk|risk\s+management|"
+        r"debt\s+advisory|investment\s+banking|payment\s+risk|risk\s+strategy|"
         r"wealth\s+management|asset\s+management|m&a|private\s+equity|venture\s+capital"
         r")\b"
     )
@@ -1027,7 +1150,7 @@ def classify_domain(
     # 5. TRANSPORT & LOGISTIQUE EXPLICITE SUR LE TITRE (Supply Chain, Logistics, Procurement, Fleet/Depot/Driver Ops)
     explicit_logistics_title_re = re.compile(
         r"\b("
-        r"supply\s+chain|supply\s+operations|supply\s+intern|supply\s+analytics|supply\s+flights|"
+        r"supply\s+chain|supply\s+operations|supply\s+management|supply\s+intern|supply\s+analytics|supply\s+flights|"
         r"logistics|logistique|transport|transportation|freight|shipping|"
         r"fleet|depot\s+operations|driver\s+operations|rider\s+operations|courier\s+operations|delivery\s+operations|"
         r"warehouse|fulfillment|inventory|procurement|strategic\s+sourcing|sourcing\s+intern|purchasing|achats|"
@@ -1039,23 +1162,29 @@ def classify_domain(
 
     # 6. INFORMATIQUE & TECH SUR LE TITRE (avant opérations génériques ou secteur de l'entreprise !)
     it_tech_title_re = re.compile(
-        r"\b("
+        r"(?:\b("
         r"software|d[eé]veloppeu(?:r|se|rs)|developer(?:s)?|informatique|computer\s+science|"
+        r"information\s+technolog(?:y|ies)|"
         r"front[\s-]?end|back[\s-]?end|full[\s-]?stack|web\s+dev|mobile\s+dev|\bios\b|android|"
-        r"data\s+(?:scien(?:ce|tist)|engineer(?:ing)?|analys(?:t|is|es)|analytics|integration|platform|architect|governance)|"
+        r"data\s+(?:scien(?:ce|tist)|engineer(?:ing)?|analys(?:t|is|es|e)|analytics|integration|platform|architect|governance)|"
+        r"analyse\s+data|analytics\s+engineer(?:ing)?|"
         r"data\s*&\s*ia|ai\s*&\s*data|data\s+intern(?:ship)?|big\s+data|business\s+intelligence|\bbi\s+intern\b|"
         r"machine\s+learning|deep\s+learning|\bml\b|\bai\b|\bia\b|genai|generative|agentic|\bllm\b|\bnlp\b|"
         r"computer\s+vision|large\s+model|multimodal|sensor\s+simulation|autonomous\s+systems|robotics|"
         r"cyber(?:security|s[eé]curit[eé])?|infosec|information\s+security|application\s+security|"
-        r"cloud\s+security|network\s+security|enterprise\s+security|product\s+security|\bsoc\b|pentest(?:ing)?|intrusion|"
+        r"cloud\s+security|network\s+security|enterprise\s+security|product\s+security|security\s+engineer(?:ing)?|\bsoc\b|pentest(?:ing)?|intrusion|"
         r"cloud|devops|devsecops|mlops|\bsre\b|site\s+reliability|reliability\s+engineer|"
         r"platform\s+engineer|infrastructure\s+(?:engineer|intern(?:ship)?)|"
         r"systems?\s+engineer|network\s+engineer|solutions?\s+engineer|forward\s+deployed|"
-        r"firmware|embedded|hardware\s+engineer|silicon|\bfpga\b|\basics?\b|mechatronica|mechatronics|"
+        r"technical\s+support\s+engineer(?:ing)?|"
+        r"firmware|embedded|hardware\s+(?:development|internship|engineer)|silicon|\bfpga\b|\basics?\b|mechatronica|mechatronics|"
         r"\bit\s+(?:intern|internship|support|service|operations|systems|infrastructure|project|specialist|solutions)\b|"
+        r"tech\s+internship|working\s+student\s*[-–:]\s*tech|tech\s+project\s+management|"
         r"\bcto\b|qa\s+(?:engineer|intern|automation)|quality\s+assurance\s+(?:engineer|intern)|test\s+automation|software\s+test|"
-        r"technical\s+program\s+manag(?:er|ement)|\btpm\s+intern\b|research\s+scientist"
+        r"technical\s+program\s+manag(?:er|ement)|\btpm\s+intern\b|research\s+scien(?:ce|tist)|applied\s+scientist"
         r")\b"
+        r"|ソフトウェアエンジニア|機械学習|セキュリティエンジニア|データアナリスト|MLプラットフォーム|アプライドML)",
+        re.IGNORECASE,
     )
     if it_tech_title_re.search(title_lower):
         return "Informatique"
@@ -1173,7 +1302,7 @@ def extract_remuneration(description: str, structured_comp: str = "") -> str:
         return ""
 
     hourly = re.search(
-        r"(\$|USD\s*|CAD\s*|SGD\s*|€|£)\s*(\d{2,3}(?:\.\d{2})?)\s*(?:(?:-|–|to)\s*(?:\$|USD\s*|CAD\s*|SGD\s*|€|£)?\s*(\d{2,3}(?:\.\d{2})?))?\s*(?:/\s*(?:hr|hour)|per\s+hour|\bhourly\b)",
+        r"(\$|USD\s*|CAD\s*|SGD\s*|HKD\s*|CNY\s*|RMB\s*|€|£)\s*(\d{2,3}(?:\.\d{2})?)\s*(?:(?:-|–|to)\s*(?:\$|USD\s*|CAD\s*|SGD\s*|HKD\s*|CNY\s*|RMB\s*|€|£)?\s*(\d{2,3}(?:\.\d{2})?))?\s*(?:/\s*(?:hr|hour)|per\s+hour|\bhourly\b)",
         description,
         re.I,
     )
@@ -1184,7 +1313,7 @@ def extract_remuneration(description: str, structured_comp: str = "") -> str:
         return f"{low} {sym} / h"
 
     monthly = re.search(
-        r"(\$|€|£|CAD\s*|SGD\s*|HKD\s*|CHF\s*|¥|JPY\s*)\s*(\d[\d,\s]{2,7})\s*(?:/\s*(?:mo|month|mois)|per\s+month|monthly|par\s+mois)",
+        r"(\$|€|£|CAD\s*|SGD\s*|HKD\s*|CNY\s*|RMB\s*|CHF\s*|¥|JPY\s*)\s*(\d[\d,\s]{2,7})\s*(?:/\s*(?:mo|month|mois)|per\s+month|monthly|par\s+mois)",
         description,
         re.I,
     )
@@ -1560,10 +1689,19 @@ def fetch_smartrecruiters(company: dict[str, str]) -> list[tuple[dict[str, Any],
     base_url = f"https://api.smartrecruiters.com/v1/companies/{slug}/postings"
 
     raw_by_id: dict[str, dict[str, Any]] = {}
-    for idx, query_term in enumerate(("intern", "stage", "stagiaire", "pfe", "vacationer")):
+    sr_queries: list[dict[str, Any]] = [
+        {"q": "intern", "limit": 100},
+        {"q": "stage", "limit": 100},
+        {"q": "stagiaire", "limit": 100},
+        {"q": "pfe", "limit": 100},
+        {"q": "vacationer", "limit": 100},
+        {"q": "实习", "limit": 100},
+        {"q": "intern", "country": "cn", "limit": 100},
+    ]
+    for idx, query_params in enumerate(sr_queries):
         resp = requests.get(
             base_url,
-            params={"q": query_term, "limit": 100},
+            params=query_params,
             headers=HEADERS,
             timeout=REQUEST_TIMEOUT_SEC,
         )
@@ -1577,7 +1715,12 @@ def fetch_smartrecruiters(company: dict[str, str]) -> list[tuple[dict[str, Any],
 
         # Si plus de 100 résultats (ex. grands groupes où la page 1 est dominée par la France),
         # on récupère la page suivante pour capter les offres en Asie & Afrique.
-        if payload.get("totalFound", 0) > 100 and query_term in {"intern", "stage"}:
+        query_term = query_params.get("q")
+        if (
+            payload.get("totalFound", 0) > 100
+            and query_term in {"intern", "stage"}
+            and "country" not in query_params
+        ):
             resp_p2 = requests.get(
                 base_url,
                 params={"q": query_term, "limit": 100, "offset": 100},
@@ -2009,15 +2152,21 @@ def fetch_adzuna_all() -> tuple[list[tuple[dict[str, Any], float]], bool]:
                     company_name = strip_html(((job.get("company") or {}).get("display_name") or "")).strip()
                     redirect_url = str(job.get("redirect_url") or "").strip()
                     job_id = str(job.get("id") or "").strip()
-                    if not company_name or not redirect_url or not job_id:
+                    if not company_name or company_name.lower() in FAKE_TEST_COMPANIES or not redirect_url or not job_id:
                         continue
                     if job_id in seen_za_ids:
                         continue
 
                     loc_raw = str((job.get("location") or {}).get("display_name") or "").strip()
-                    parsed_loc = parse_foreign_location(loc_raw, iso_country=cc)
+                    parsed_loc = None
+                    if not loc_raw or loc_raw.lower() in GENERIC_COUNTRY_CITY_NAMES:
+                        parsed_loc = _extract_known_city_from_title(title)
+                    if not parsed_loc:
+                        parsed_loc = parse_foreign_location(loc_raw, iso_country=cc)
                     if not parsed_loc and cc == "za":
                         fallback_city = loc_raw.split(",")[0].strip() if loc_raw else "Afrique du Sud"
+                        if fallback_city.lower() in GENERIC_COUNTRY_CITY_NAMES:
+                            fallback_city = "Afrique du Sud"
                         parsed_loc = (
                             fallback_city or "Afrique du Sud",
                             "Afrique du Sud",
@@ -2483,14 +2632,41 @@ def main() -> int:
         if not isinstance(old_offer, dict):
             continue
         old_title = str(old_offer.get("titre") or "")
+        old_company = str(old_offer.get("entreprise") or "").strip()
         if is_adzuna_offer(old_offer) and is_internship_title(old_title):
+            if old_company.lower() in FAKE_TEST_COMPANIES:
+                continue
             copied = dict(old_offer)
             copied["source"] = "adzuna"
+
+            # Re-nettoie la localisation en cache (corrige villes homonymes, faux noms pays & villes dans le titre)
+            old_city = str(copied.get("ville") or "").strip()
+            old_country = str(copied.get("pays") or "").strip()
+            adz_cc_match = re.match(r"^adz-([a-z]{2})-", str(copied.get("id") or ""), re.I)
+            adz_cc = adz_cc_match.group(1).lower() if adz_cc_match else ""
+            re_loc = None
+            if not old_city or old_city.lower() in GENERIC_COUNTRY_CITY_NAMES or old_city.lower() == old_country.lower():
+                re_loc = _extract_known_city_from_title(old_title)
+            if not re_loc and old_city:
+                re_loc = _parse_single_chunk(old_city, iso_country=adz_cc)
+            if not re_loc and old_country:
+                re_loc = parse_foreign_location(f"{old_city}, {old_country}".strip(", "), iso_country=adz_cc)
+            if re_loc:
+                new_city, new_country, new_flag, new_region = re_loc
+                copied["ville"] = new_city
+                copied["pays"] = new_country
+                copied["drapeau"] = new_flag
+                copied["region"] = new_region
+                if new_country != old_country:
+                    copied["conventionFr"] = new_country in CONVENTION_FRIENDLY_COUNTRIES
+            elif old_city.lower() in GENERIC_COUNTRY_CITY_NAMES and old_country:
+                copied["ville"] = old_country
+
             copied["domaine"] = classify_domain(
                 old_title,
                 "",
                 "",
-                str(copied.get("entreprise") or ""),
+                old_company,
             )
             cached_adzuna_offers.append(copied)
         elif is_emploitic_offer(old_offer) and (
@@ -2720,6 +2896,7 @@ def main() -> int:
     print("  RÉPARTITION PAR DOMAINE :")
     for dom_name in [
         "Informatique",
+        "Mode & Luxe",
         "Transport & Logistique",
         "Jeux Vidéo",
         "Design",
