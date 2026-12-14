@@ -14,8 +14,8 @@ const CV_MODELS = [
     dualTrack: {
       isDual: false,
       note: {
-        fr: "Standard unique : dans ces pays, les entreprises locales comme les grandes multinationales attendent exactement le même format de CV.",
-        en: "Single standard: both local companies and global multinationals expect the exact same CV format here.",
+        fr: "Dans ces pays, les entreprises locales comme les grandes multinationales attendent exactement le même format de CV.",
+        en: "Both local companies and global multinationals expect the exact same CV format here.",
       },
     },
     specs: {
@@ -170,8 +170,8 @@ SKILLS & LANGUAGES
     dualTrack: {
       isDual: false,
       note: {
-        fr: "Standard unique : dans ces pays, les entreprises locales comme les grandes multinationales attendent exactement le même format de CV.",
-        en: "Single standard: both local companies and global multinationals expect the exact same CV format here.",
+        fr: "Dans ces pays, les entreprises locales comme les grandes multinationales attendent exactement le même format de CV.",
+        en: "Both local companies and global multinationals expect the exact same CV format here.",
       },
     },
     specs: {
@@ -623,7 +623,7 @@ SKILLS & LANGUAGES
         "À Séoul et Pangyo, l'écosystème tech (Coupang, Moloco, Krafton, Sendbird, Karrot) recrute sur un Resume 1 page style US en anglais, tandis que les groupes coréens traditionnels utilisent l'Iryeokseo (이력서).",
       mustHave: [
         "Pour les licornes et startups tech de Séoul (offres publiées sur Greenhouse/Lever) : utiliser un Resume 1 page en anglais sans photo, orienté projets, résultats chiffrés et lien GitHub/Portfolio.",
-        "Pour les entreprises coréennes traditionnelles : format tableau structuré Iryeokseo (이력서) avec photo pro sobre (3.5×4.5 cm) et dates précises `AAAA.MM`.",
+        "Pour les entreprises coréennes traditionnelles : format tableau structuré Iryeokseo (이력서) avec photo pro sobre (3.5×4.5 cm) et dates précises AAAA.MM.",
         "Mettre en avant les certifications officielles de langue (TOPIK pour le coréen, TOEIC/OPIc/IELTS pour l'anglais) et son statut visa (D-2, D-10, H-1 PVT).",
         "Pour un profil tech/design/produit, placer un lien cliquable vers Portfolio, Notion ou GitHub dès l'en-tête (très consulté par les recruteurs coréens).",
       ],
@@ -682,7 +682,7 @@ SKILLS & LANGUAGES
         "In Seoul and Pangyo, global tech firms (Coupang, Moloco, Krafton, Sendbird, Karrot) hire via 1-page US-style English resumes, whereas traditional Korean companies expect the structured Iryeokseo (이력서).",
       mustHave: [
         "For Seoul/Pangyo tech scale-ups (Greenhouse/Lever boards): send a 1-page photo-free English resume focused on projects, metrics, and GitHub/Portfolio links.",
-        "For traditional Korean firms: use a structured Iryeokseo (이력서) table with a formal headshot (3.5×4.5 cm) and `YYYY.MM` dates.",
+        "For traditional Korean firms: use a structured Iryeokseo (이력서) table with a formal headshot (3.5×4.5 cm) and YYYY.MM dates.",
         "Include recognised test scores (TOPIK for Korean, TOEIC/OPIc/IELTS for English) and visa eligibility (H-1 Working Holiday, D-2, D-10).",
         "Add a clickable Portfolio, Notion, or GitHub link in the header — Korean hiring managers inspect tangible work closely.",
       ],
@@ -830,15 +830,15 @@ SKILLS & LANGUAGES
       title: "Allemagne & Suisse (DACH)",
       badge: "LEBENSLAUF / DACH",
       summary:
-        "Le Lebenslauf privilégie la rigueur, la précision factuelle et une chronologie exacte au mois près (`MM/AAAA`), souvent accompagné de tes relevés de notes et certificats de stage.",
+        "Le Lebenslauf privilégie la rigueur, la précision factuelle et une chronologie exacte au mois près (MM/AAAA), souvent accompagné de tes relevés de notes et certificats de stage.",
       mustHave: [
-        "Dates systématiques au format `MM/AAAA – MM/AAAA` alignées dans la colonne de gauche, sans trou inexpliqué (lückenloser Lebenslauf).",
+        "Dates systématiques au format MM/AAAA – MM/AAAA alignées dans la colonne de gauche, sans trou inexpliqué (lückenloser Lebenslauf).",
         "Photo professionnelle (Bewerbungsfoto) placée en haut à droite si tu postules en entreprise classique allemande ou suisse (facultative dans les startups anglophones de Berlin/Zurich).",
         "En Allemagne, préciser s'il s'agit d'un stage obligatoire (Pflichtpraktikum, conventionné par ton école) ou volontaire (Freiwilliges Praktikum) : c'est décisif pour les RH (règles du salaire minimum MiLoG).",
         "Joindre tes justificatifs en PDF si demandés : relevé de notes (Notenübersicht), attestation de scolarité (Immatrikulationsbescheinigung) et anciens certificats de travail (Arbeitszeugnisse).",
       ],
       frenchTraps: [
-        "Mettre uniquement des années (« 2024 – 2025 ») au lieu des mois précis (`09/2024 – 06/2025`) : les recruteurs DACH vérifient la continuité mois par mois.",
+        "Mettre uniquement des années (« 2024 – 2025 ») au lieu des mois précis (09/2024 – 06/2025) : les recruteurs DACH vérifient la continuité mois par mois.",
         "Oublier de mentionner « Pflichtpraktikum » (stage obligatoire avec convention française) en Allemagne : beaucoup d'entreprises allemandes n'embauchent des stagiaires de 6 mois que si le stage est obligatoire.",
         "Négliger la lettre de motivation (Anschreiben) ou les pièces jointes : en Allemagne et en Suisse, un dossier complet (Bewerbungsmappe) est un marqueur de sérieux.",
       ],
@@ -888,15 +888,15 @@ City, Date — Firstname Lastname`,
       title: "Germany & Switzerland (DACH)",
       badge: "LEBENSLAUF / DACH",
       summary:
-        "The DACH Lebenslauf prioritises precision, factual clarity, and a gap-free `MM/YYYY` timeline — often paired with transcripts and reference letters.",
+        "The DACH Lebenslauf prioritises precision, factual clarity, and a gap-free MM/YYYY timeline — often paired with transcripts and reference letters.",
       mustHave: [
-        "Format every entry with exact `MM/YYYY – MM/YYYY` dates in the left column with zero unexplained gaps (lückenloser Lebenslauf).",
+        "Format every entry with exact MM/YYYY – MM/YYYY dates in the left column with zero unexplained gaps (lückenloser Lebenslauf).",
         "Professional headshot (Bewerbungsfoto) top-right is still traditional for German/Swiss corporates (optional for international Berlin/Zurich tech startups).",
         "In Germany, clearly state whether your internship is mandatory (Pflichtpraktikum, backed by your university agreement) or voluntary (Freiwilliges Praktikum) — this matters for German labour rules.",
         "Prepare supporting PDFs when requested: transcripts (Notenübersicht), enrollment certificate (Immatrikulationsbescheinigung), and prior internship certificates (Arbeitszeugnisse).",
       ],
       frenchTraps: [
-        "Using years only (“2024 – 2025”) instead of exact months (`09/2024 – 06/2025`): DACH recruiters verify month-by-month continuity.",
+        "Using years only (“2024 – 2025”) instead of exact months (09/2024 – 06/2025): DACH recruiters verify month-by-month continuity.",
         "Forgetting to specify “Pflichtpraktikum” (mandatory internship): many German companies require mandatory status for 6-month internships.",
         "Skipping the cover letter (Anschreiben) or transcripts when a full application packet (Bewerbungsmappe) is requested.",
       ],
@@ -1678,7 +1678,7 @@ SKILLS & CERTIFICATIONS
           frenchTraps: [
             "Adding religion, marital status, or personal biodata from outdated local CV templates — omit these for startups and MNCs.",
             "Burying student leadership in a 1-line “Interests” footer instead of giving it a full section.",
-            "Leaving French `/20` grades unconverted instead of showing a 4.00 GPA / IPK equivalent.",
+            "Leaving French /20 grades unconverted instead of showing a 4.00 GPA / IPK equivalent.",
           ],
           diplomaTips: [
             "Licence (3 yrs) → Bachelor's Degree (S1 equivalent) + GPA / IPK out of 4.00.",
@@ -1721,23 +1721,45 @@ window.CAPSTAGE_CV_MODELS = CV_MODELS;
 
 document.addEventListener("DOMContentLoaded", () => {
   const STORAGE_LANG_KEY = "capstage_lang";
+  const STORAGE_OFFERS_STATE_KEY = "capstage_offers_state";
+
+  function getOffersReturnHref() {
+    try {
+      const saved = sessionStorage.getItem(STORAGE_OFFERS_STATE_KEY) || "";
+      if (saved) {
+        return `index.html?${saved}#offres-db`;
+      }
+    } catch (_) {
+      // Ignore si sessionStorage est restreint
+    }
+    return "index.html#offres-db";
+  }
+
+  function syncStaticReturnLinks() {
+    const returnHref = getOffersReturnHref();
+    document.querySelectorAll('a[href^="index.html#offres-db"]').forEach((link) => {
+      link.setAttribute("href", returnHref);
+    });
+  }
 
   const translations = {
     fr: {
       pageTitle: "CapStage.OS — Guides & Modèles de CV Internationaux",
       skipToContent: "Aller au contenu principal",
       navBrandAria: "CapStage - Retour aux offres",
+      navMainAria: "Navigation principale",
       navOffers: "[OFFRES]",
       navCvGuides: "[📄 GUIDES CV]",
       navReadme: "[À PROPOS]",
       navAlerts: "[ALERTES EMAIL]",
+      navAlertsShort: "[🔔 ALERTES]",
       langToggleAria: "Passer le site en anglais (Switch to English)",
 
       cvHeroWinTitle: "🗂️ cv_studio.exe",
       cvHeroBadge: "STUDIO CV INTERNATIONAL • 6 STANDARDS",
       cvHeroTitle: "Adapte ton CV aux codes du pays visé.",
       cvHeroSubtitle:
-        "Un CV français classique (photo, âge, 2 colonnes Canva) est souvent rejeté automatiquement à l'étranger. Choisis ta zone pour voir les vraies règles locales et copier une structure prête à remplir.",
+        "Un CV français classique (photo, âge, 2 colonnes Canva) est souvent rejeté automatiquement à l'étranger. Choisis ta zone pour voir les vraies règles locales et télécharger gratuitement le bon template Word (.docx).",
       cvSelectorAria: "Choisir un modèle de CV par pays",
       cvSelectorLabel: "MODÈLE CIBLE :",
       cvSubTabsLabel: "PAYS ASEAN :",
@@ -1764,6 +1786,11 @@ document.addEventListener("DOMContentLoaded", () => {
       sectionDiplomaTips: "🎓 Équivalences & intitulés de diplômes",
 
       previewCaption: "APERÇU STRUCTUREL DU MODÈLE",
+      previewSkeletonToggle: "[👁 Voir le texte brut à copier]",
+      cvLiveAnnounce: "Modèle de CV affiché :",
+      wfJpChrono: "Chronologique",
+      wfJpMotif: "Motivation & points forts intégrés",
+      wfDachCefr: "CECRL",
       copySkeletonBtn: "[📋 Copier la structure prête à remplir]",
       copySkeletonDone: "[✓ Copié !]",
       downloadDocxBtn: "[⬇ Télécharger le template (.docx)]",
@@ -1800,22 +1827,30 @@ document.addEventListener("DOMContentLoaded", () => {
       formSending: "Envoi en cours...",
       formSuccessProd:
         "🎉 C'est noté ! Tu recevras les prochaines offres correspondant à ta recherche dès leur sortie.",
+      formErrorValidation:
+        "⚠️ Vérifie ton adresse e-mail et les champs obligatoires, puis réessaie.",
+      formErrorRateLimit:
+        "⚠️ Trop de tentatives rapprochées. Patiente quelques secondes puis clique à nouveau.",
+      formErrorNetwork:
+        "⚠️ Impossible de contacter le serveur (connexion ou bloqueur). Tes champs sont conservés : réessaie dans un instant.",
     },
     en: {
       pageTitle: "CapStage.OS — International CV & Resume Guides",
       skipToContent: "Skip to main content",
       navBrandAria: "CapStage - Back to offers",
+      navMainAria: "Main navigation",
       navOffers: "[OFFERS]",
       navCvGuides: "[📄 CV GUIDES]",
       navReadme: "[ABOUT]",
       navAlerts: "[EMAIL ALERTS]",
+      navAlertsShort: "[🔔 ALERTS]",
       langToggleAria: "Switch language to French (Passer en français)",
 
       cvHeroWinTitle: "🗂️ cv_studio.exe",
       cvHeroBadge: "INTERNATIONAL CV STUDIO • 6 STANDARDS",
       cvHeroTitle: "Adapt your CV to the country you're targeting.",
       cvHeroSubtitle:
-        "A typical French CV (headshot, age, two-column Canva layout) is frequently auto-rejected abroad. Pick a target region to review local rules and copy a ready-to-fill structure.",
+        "A typical French CV (headshot, age, two-column Canva layout) is frequently auto-rejected abroad. Pick a target region to review local rules and download the right free Word (.docx) template.",
       cvSelectorAria: "Select a CV model by region",
       cvSelectorLabel: "TARGET MODEL:",
       cvSubTabsLabel: "ASEAN COUNTRY:",
@@ -1842,6 +1877,11 @@ document.addEventListener("DOMContentLoaded", () => {
       sectionDiplomaTips: "🎓 Degree & title equivalents",
 
       previewCaption: "STRUCTURAL MODEL WIREFRAME",
+      previewSkeletonToggle: "[👁 Preview plain-text skeleton]",
+      cvLiveAnnounce: "CV guide displayed:",
+      wfJpChrono: "Chronological",
+      wfJpMotif: "Integrated Motivation & Self-PR",
+      wfDachCefr: "CEFR",
       copySkeletonBtn: "[📋 Copy ready-to-fill structure]",
       copySkeletonDone: "[✓ Copied!]",
       downloadDocxBtn: "[⬇ Download template (.docx)]",
@@ -1878,6 +1918,12 @@ document.addEventListener("DOMContentLoaded", () => {
       formSending: "Sending...",
       formSuccessProd:
         "🎉 You're on the list! You'll receive the next matching internship offers as soon as they drop.",
+      formErrorValidation:
+        "⚠️ Please check your email address and required fields, then try again.",
+      formErrorRateLimit:
+        "⚠️ Too many attempts. Wait a few seconds and click again.",
+      formErrorNetwork:
+        "⚠️ Could not reach the server (network or blocker). Your inputs are saved — try again shortly.",
     },
   };
 
@@ -1898,6 +1944,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const cvDocSection = document.getElementById("cvDocSection");
   const cvDocWinTitle = document.getElementById("cvDocWinTitle");
   const cvModelContent = document.getElementById("cvModelContent");
+  const cvLiveStatus = document.getElementById("cvLiveStatus");
 
   // Modale alerte email
   const alertModal = document.getElementById("alertModal");
@@ -1941,20 +1988,24 @@ document.addEventListener("DOMContentLoaded", () => {
     return { parent, entry: parent, subKey: null };
   }
 
-  function updateBrowserUrl() {
+  function updateBrowserUrl(push = false) {
     try {
-      if (window.history && typeof window.history.replaceState === "function") {
+      if (window.history) {
         const qs = activeSubModelId
           ? `?model=${encodeURIComponent(activeModelId)}&sub=${encodeURIComponent(activeSubModelId)}`
           : `?model=${encodeURIComponent(activeModelId)}`;
-        window.history.replaceState(null, "", qs);
+        if (push && typeof window.history.pushState === "function" && window.location.search !== qs) {
+          window.history.pushState(null, "", qs);
+        } else if (typeof window.history.replaceState === "function") {
+          window.history.replaceState(null, "", qs);
+        }
       }
     } catch (_) {
       // Ignore si ouvert en file://
     }
   }
 
-  (function resolveInitialModel() {
+  function syncModelFromUrl() {
     const params = new URLSearchParams(window.location.search);
     const fromQuery = (params.get("model") || "").trim().toLowerCase();
     const fromSub = (params.get("sub") || "").trim().toLowerCase();
@@ -1965,22 +2016,34 @@ document.addEventListener("DOMContentLoaded", () => {
       const directModel = CV_MODELS.find((m) => m.id === candidate);
       if (directModel) {
         activeModelId = directModel.id;
-        if (directModel.subModels) {
-          activeSubModelId =
-            fromSub && directModel.subModels[fromSub] ? fromSub : directModel.defaultSubModel;
-        }
-        hasInitialModelParam = Boolean(fromQuery);
-        return;
+        activeSubModelId = directModel.subModels
+          ? fromSub && directModel.subModels[fromSub]
+            ? fromSub
+            : directModel.defaultSubModel
+          : null;
+        return Boolean(fromQuery);
       }
 
       const parentViaSub = findParentForSub(candidate);
       if (parentViaSub) {
         activeModelId = parentViaSub.id;
         activeSubModelId = candidate;
-        hasInitialModelParam = Boolean(fromQuery);
+        return Boolean(fromQuery);
       }
     }
-  })();
+    activeModelId = CV_MODELS[0].id;
+    activeSubModelId = null;
+    return false;
+  }
+
+  hasInitialModelParam = syncModelFromUrl();
+
+  window.addEventListener("popstate", () => {
+    syncModelFromUrl();
+    clearTimeout(copyResetTimer);
+    renderSelectorBar();
+    renderActiveModel({ announce: true });
+  });
 
   function getScrollBehavior() {
     const reduced =
@@ -2080,14 +2143,14 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
           </div>
           <div class="wf-jp-table">
-            <div class="wf-jp-tr wf-jp-th"><span>年 (Y)</span><span>月 (M)</span><span>学歴・職歴 (Chronologique)</span></div>
+            <div class="wf-jp-tr wf-jp-th"><span>年 (Y)</span><span>月 (M)</span><span>学歴・職歴 (${escapeHtml(t("wfJpChrono"))})</span></div>
             <div class="wf-jp-tr"><span>2022</span><span>09</span><span>University Bachelor 入学 (Enrolled)</span></div>
             <div class="wf-jp-tr"><span>2025</span><span>06</span><span>University Bachelor 卒業 (Graduated)</span></div>
             <div class="wf-jp-tr"><span>2026</span><span>05</span><span>Tech Corp インターン参加 (Intern)</span></div>
             <div class="wf-jp-tr"><span>2027</span><span>06</span><span>Master's 卒業見込み (Expected)</span></div>
           </div>
           <div class="wf-jp-box">
-            <strong>志望動機 / 自己PR :</strong> Motivation &amp; Self-PR intégrés
+            <strong>志望動機 / 自己PR :</strong> ${escapeHtml(t("wfJpMotif"))}
           </div>
           <div class="wf-alt-note">
             <strong>⚡ ${escapeHtml(t("jpNoteTitle"))} :</strong> ${escapeHtml(t("jpNoteBody"))}
@@ -2271,11 +2334,49 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
         <div class="wf-sec-title">SPRACHEN</div>
         <div class="wf-dach-row">
-          <span class="wf-dach-date">CECRL</span>
+          <span class="wf-dach-date">${escapeHtml(t("wfDachCefr"))}</span>
           <div>FR (Muttersprache) • EN (C1) • DE (B2)</div>
         </div>
       </div>
     `;
+  }
+
+  function updateRailEndFade(rail) {
+    if (!rail) return;
+    const isAtEnd =
+      rail.scrollWidth <= rail.clientWidth + 4 ||
+      rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 8;
+    rail.classList.toggle("is-scrolled-end", isAtEnd);
+  }
+
+  function centerActiveChipInRail(rail, activeSelector) {
+    if (!rail) return;
+    requestAnimationFrame(() => {
+      if (rail.scrollWidth > rail.clientWidth + 2) {
+        const activeEl = rail.querySelector(activeSelector);
+        if (activeEl) {
+          const railRect = rail.getBoundingClientRect();
+          const activeRect = activeEl.getBoundingClientRect();
+          const currentOffsetInRail = activeRect.left - railRect.left + rail.scrollLeft;
+          const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
+          const targetLeft = Math.min(
+            maxScroll,
+            Math.max(0, currentOffsetInRail - (rail.clientWidth - activeRect.width) / 2)
+          );
+          rail.scrollLeft = targetLeft;
+        }
+      }
+      updateRailEndFade(rail);
+    });
+  }
+
+  if (modelSelectorBar) {
+    modelSelectorBar.addEventListener("scroll", () => updateRailEndFade(modelSelectorBar), {
+      passive: true,
+    });
+    window.addEventListener("resize", () => updateRailEndFade(modelSelectorBar), {
+      passive: true,
+    });
   }
 
   function renderSelectorBar() {
@@ -2300,15 +2401,19 @@ document.addEventListener("DOMContentLoaded", () => {
     }).join("");
 
     modelSelectorBar.innerHTML = labelHtml + chipsHtml;
+    centerActiveChipInRail(modelSelectorBar, ".cv-model-chip.is-active");
   }
 
-  function renderActiveModel() {
+  function renderActiveModel({ announce = false } = {}) {
     const { parent, entry: model, subKey } = getActiveEntry();
     const loc = model[currentLang] || model.fr;
 
     if (cvDocWinTitle) {
       const docSlug = subKey ? `${parent.id}_${subKey}` : parent.id;
       cvDocWinTitle.textContent = `${t("cvDocWinPrefix")}_${docSlug}.doc`;
+    }
+    if (announce && cvLiveStatus) {
+      cvLiveStatus.textContent = `${t("cvLiveAnnounce")} ${loc.title}`;
     }
 
     let subTabsHtml = "";
@@ -2346,7 +2451,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ]
       .map(
         ({ label, spec }) => `
-          <div class="cv-spec-pill ${getSpecStatusClass(spec.status)}">
+          <div class="cv-spec-pill ${getSpecStatusClass(spec.status)}" role="listitem">
             <span class="cv-spec-label">${escapeHtml(label)}</span>
             <span class="cv-spec-value">${escapeHtml(spec[currentLang] || spec.fr)}</span>
           </div>
@@ -2420,21 +2525,24 @@ document.addEventListener("DOMContentLoaded", () => {
       ? `<span class="dual-badge-pill">${escapeHtml(t("dualBadgePill"))}</span>`
       : "";
 
-    const primaryLabel = isDualTrack
-      ? dualTrack.local.ctaLabel[currentLang] || dualTrack.local.ctaLabel.fr
-      : t("downloadDocxBtn");
-    const primaryUrl = isDualTrack ? dualTrack.local.fileUrl : model.templateUrl;
+    let templateBtnHtml = "";
+    let templateAltBtnHtml = "";
+    if (!isDualTrack) {
+      templateBtnHtml = model.templateUrl
+        ? `<a href="${escapeHtml(model.templateUrl)}" class="btn btn-primary btn-block cv-action-btn" data-download-model="${escapeHtml(model.id)}" download>${escapeHtml(t("downloadDocxBtn"))}</a>`
+        : `<button type="button" class="btn btn-secondary btn-block cv-btn-disabled" disabled>${escapeHtml(t("downloadSoonBtn"))}</button>`;
+      templateAltBtnHtml = model.templateAltUrl
+        ? `<a href="${escapeHtml(model.templateAltUrl)}" class="btn btn-secondary btn-block cv-action-btn cv-alt-download-btn" data-download-model="${escapeHtml(model.id)}-alt" download>${escapeHtml(t(model.templateAltLabelKey || "downloadAltDocxBtn"))}</a>`
+        : "";
+    }
 
-    const templateBtnHtml = primaryUrl
-      ? `<a href="${escapeHtml(primaryUrl)}" class="btn btn-primary btn-block cv-action-btn" data-download-model="${escapeHtml(model.id)}" download>${escapeHtml(primaryLabel)}</a>`
-      : `<button type="button" class="btn btn-secondary btn-block cv-btn-disabled" disabled>${escapeHtml(t("downloadSoonBtn"))}</button>`;
-
-    const altUrl = isDualTrack ? dualTrack.international.fileUrl : model.templateAltUrl;
-    const altLabel = isDualTrack
-      ? dualTrack.international.ctaLabel[currentLang] || dualTrack.international.ctaLabel.fr
-      : t(model.templateAltLabelKey || "downloadAltDocxBtn");
-    const templateAltBtnHtml = altUrl
-      ? `<a href="${escapeHtml(altUrl)}" class="btn btn-secondary btn-block cv-action-btn cv-alt-download-btn" data-download-model="${escapeHtml(model.id)}-alt" download>${escapeHtml(altLabel)}</a>`
+    const skeletonPreviewHtml = loc.skeletonText
+      ? `
+        <details class="cv-skeleton-preview">
+          <summary class="cv-skeleton-summary">${escapeHtml(t("previewSkeletonToggle"))}</summary>
+          <pre class="cv-skeleton-pre">${escapeHtml(loc.skeletonText)}</pre>
+        </details>
+      `
       : "";
 
     if (cvModelContent) {
@@ -2487,10 +2595,11 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="cv-actions-stack">
               ${templateBtnHtml}
               ${templateAltBtnHtml}
+              ${skeletonPreviewHtml}
               <button type="button" id="copySkeletonBtn" class="btn btn-secondary btn-block cv-action-btn">
                 ${escapeHtml(t("copySkeletonBtn"))}
               </button>
-              <a href="index.html#offres-db" class="btn btn-secondary btn-block cv-action-btn cv-back-link">
+              <a href="${escapeHtml(getOffersReturnHref())}" class="btn btn-secondary btn-block cv-action-btn cv-back-link">
                 ${escapeHtml(t("backToOffersBtn"))}
               </a>
             </div>
@@ -2509,8 +2618,8 @@ document.addEventListener("DOMContentLoaded", () => {
           if (!nextSub || nextSub === activeSubModelId) return;
           activeSubModelId = nextSub;
           clearTimeout(copyResetTimer);
-          renderActiveModel();
-          updateBrowserUrl();
+          renderActiveModel({ announce: true });
+          updateBrowserUrl(true);
           if (typeof window.clarity === "function") {
             window.clarity("set", "selected_cv_model", `${activeModelId}_${activeSubModelId}`);
           }
@@ -2525,6 +2634,14 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         });
       });
+
+      const subTabsRail = cvModelContent.querySelector(".cv-subtabs-bar");
+      if (subTabsRail) {
+        subTabsRail.addEventListener("scroll", () => updateRailEndFade(subTabsRail), {
+          passive: true,
+        });
+        centerActiveChipInRail(subTabsRail, ".cv-subtab-btn.is-active");
+      }
     }
   }
 
@@ -2630,6 +2747,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     updateModalDomainLabels();
+    document.querySelectorAll(".form-feedback[data-feedback-key]").forEach((el) => {
+      el.textContent = t(el.dataset.feedbackKey);
+    });
     renderSelectorBar();
     renderActiveModel();
   }
@@ -2646,8 +2766,8 @@ document.addEventListener("DOMContentLoaded", () => {
       activeSubModelId = nextModel && nextModel.subModels ? nextModel.defaultSubModel : null;
       clearTimeout(copyResetTimer);
       renderSelectorBar();
-      renderActiveModel();
-      updateBrowserUrl();
+      renderActiveModel({ announce: true });
+      updateBrowserUrl(true);
       if (typeof window.clarity === "function") {
         window.clarity(
           "set",
@@ -2710,6 +2830,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (focusable.length === 0) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
+        if (!alertModal.contains(document.activeElement)) {
+          event.preventDefault();
+          first.focus();
+          return;
+        }
         if (event.shiftKey && document.activeElement === first) {
           event.preventDefault();
           last.focus();
@@ -2719,6 +2844,18 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
     });
+  }
+
+  function showFormFeedback(form, feedbackKey, isError = false) {
+    let feedbackEl = form.querySelector(".form-feedback");
+    if (!feedbackEl) {
+      feedbackEl = document.createElement("div");
+      form.appendChild(feedbackEl);
+    }
+    feedbackEl.className = isError ? "form-feedback is-error" : "form-feedback";
+    feedbackEl.setAttribute("role", isError ? "alert" : "status");
+    feedbackEl.dataset.feedbackKey = feedbackKey;
+    feedbackEl.textContent = t(feedbackKey);
   }
 
   // --- Envoi AJAX Formspree sur la modale ---
@@ -2744,20 +2881,17 @@ document.addEventListener("DOMContentLoaded", () => {
           headers: { Accept: "application/json" },
         });
         if (response.ok) {
-          let feedbackEl = form.querySelector(".form-feedback");
-          if (!feedbackEl) {
-            feedbackEl = document.createElement("div");
-            feedbackEl.className = "form-feedback";
-            feedbackEl.setAttribute("role", "status");
-            form.appendChild(feedbackEl);
-          }
-          feedbackEl.textContent = t("formSuccessProd");
+          showFormFeedback(form, "formSuccessProd", false);
           form.reset();
+        } else if (response.status === 429) {
+          showFormFeedback(form, "formErrorRateLimit", true);
+        } else if (response.status >= 400 && response.status < 500) {
+          showFormFeedback(form, "formErrorValidation", true);
         } else {
-          form.submit();
+          showFormFeedback(form, "formErrorNetwork", true);
         }
       } catch (_) {
-        form.submit();
+        showFormFeedback(form, "formErrorNetwork", true);
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -2768,7 +2902,20 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Initialisation
+  syncStaticReturnLinks();
   setLanguage(currentLang);
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      centerActiveChipInRail(modelSelectorBar, ".cv-model-chip.is-active");
+      const subTabsRail = cvModelContent
+        ? cvModelContent.querySelector(".cv-subtabs-bar")
+        : null;
+      if (subTabsRail) {
+        centerActiveChipInRail(subTabsRail, ".cv-subtab-btn.is-active");
+      }
+    });
+  }
 
   if (hasInitialModelParam && cvDocSection) {
     requestAnimationFrame(() => {

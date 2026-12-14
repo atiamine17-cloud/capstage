@@ -23,6 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const searchInput = document.getElementById("searchInput");
   const mobileFiltersToggleBtn = document.getElementById("mobileFiltersToggleBtn");
   const mobileCollapsibleFilters = document.getElementById("mobileCollapsibleFilters");
+  const mobileApplyFiltersBtn = document.getElementById("mobileApplyFiltersBtn");
   const scrollTopBtn = document.getElementById("scrollTopBtn");
   const regionChips = document.querySelectorAll(".region-chip[data-region]");
   const suggestionChips = document.querySelectorAll(".suggestion-chip");
@@ -45,7 +46,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const emptyResetBtn = document.getElementById("emptyResetBtn");
 
   const offersSection = document.getElementById("offres-db");
+  const offersWindow = offersSection ? offersSection.querySelector(".offers-window") : null;
   const activeFiltersBar = document.getElementById("activeFiltersBar");
+  const durationFilterNotice = document.getElementById("durationFilterNotice");
   const filterLoadingState = document.getElementById("filterLoadingState");
   const offersGrid = document.getElementById("offersGrid");
   const paginationBar = document.getElementById("paginationBar");
@@ -86,16 +89,21 @@ document.addEventListener("DOMContentLoaded", () => {
     if (w < 1380) return 12;
     return 18;
   }
-  const FILTER_LOADING_MS = 400;
-  const SEARCH_DEBOUNCE_MS = 250;
+  const SEARCH_DEBOUNCE_MS = 120;
+  const FEEDBACK_FLASH_MS = 240;
 
   // Stockage en mémoire
   let allOffers = [];
   let selectedRegion = "";
   let currentFilteredOffers = [];
   let currentPage = 1;
+  let includeUnspecifiedDuration = false;
+  let exactDurationMatchCount = 0;
+  let unspecifiedDurationPoolCount = 0;
+  let autoFallbackUnspecifiedDuration = false;
+  let isRestoringState = false;
   let searchDebounceTimer = null;
-  let filterLoadingTimer = null;
+  let feedbackFlashTimer = null;
   let isLoaded = false;
   let loadFailed = false;
   let lastFocusedElement = null;
@@ -106,20 +114,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const STORAGE_LANG_KEY = "capstage_lang";
   const STORAGE_HERO_COLLAPSED_KEY = "capstage_hero_collapsed";
+  const STORAGE_OFFERS_STATE_KEY = "capstage_offers_state";
 
   const translations = {
     fr: {
       pageTitle: "CapStage.OS — Tous les stages à l'étranger au même endroit",
       skipToContent: "Aller au contenu principal",
       navBrandAria: "CapStage - Accueil",
+      navMainAria: "Navigation principale",
       navOffers: "[OFFRES]",
       navCvGuides: "[📄 GUIDES CV]",
+      navCvGuidesShort: "[📄 CV]",
       navReadme: "[À PROPOS]",
       navAlerts: "[ALERTES EMAIL]",
+      navAlertsShort: "[🔔 ALERTES]",
       langToggleAria: "Passer le site en anglais (Switch to English)",
 
       heroWinTitle: "🌐 welcome_capstage.exe",
       heroCollapsedHint: "[cliquer pour rouvrir]",
+      heroCollapseBtn: "[− Réduire]",
+      heroExpandBtn: "[+ Rouvrir]",
       heroMinimizeAria: "Réduire la fenêtre d'accueil",
       heroExpandAria: "Agrandir la fenêtre d'accueil",
       heroCloseAria: "Fermer la fenêtre d'accueil",
@@ -191,6 +205,7 @@ document.addEventListener("DOMContentLoaded", () => {
       resetFilters: "[Réinitialiser]",
       mobileFiltersLabel: "Filtres",
       mobileFiltersHide: "Masquer les filtres",
+      mobileShowOffersBtn: "[Afficher les {count} offres ↓]",
       scrollTopBtn: "[↑ Filtres]",
       scrollTopAria: "Revenir aux filtres",
 
@@ -207,6 +222,7 @@ document.addEventListener("DOMContentLoaded", () => {
       activeFilterLanguage: "Langue",
 
       offersSectionAria: "Résultats des offres de stage",
+      offersHeading: "Liste des offres de stage",
       offersWinTitle: "📂 offres_stages.db",
       filterUpdating: "Actualisation de offres_stages.db...",
       paginationAria: "Pagination des offres",
@@ -218,6 +234,17 @@ document.addEventListener("DOMContentLoaded", () => {
       badgeVisa: "🛂 Visa facilité",
       badgeRemote: "💻 Télétravail partiel",
       badgeDurationUnspecified: "⏳ Durée non précisée",
+      badgeLangKorean: "🌐 Annonce en coréen",
+      badgeLangJapanese: "🌐 Annonce en japonais",
+      durationNoticeStrict: "🗓️ {exact} offre(s) confirmée(s) « {duration} » affichée(s).",
+      durationNoticeExpanded:
+        "🗓️ {exact} offre(s) confirmée(s) « {duration} » en tête + {unspec} à durée non précisée.",
+      durationNoticeAutoFallback:
+        "🗓️ Aucune offre n'indique explicitement « {duration} » ici — affichage des {unspec} offres à durée non précisée (à vérifier sur l'annonce).",
+      durationShowUnspecifiedBtn: "[+ Inclure {unspec} durées non précisées]",
+      durationHideUnspecifiedBtn: "[− Masquer les durées non précisées]",
+      durationGridDivider:
+        "⏳ Offres suivantes : durée non précisée dans l'intitulé (à vérifier sur le portail de l'entreprise)",
       salaryTooltip: "Gratification indicative",
       cardCta: "Voir l'offre →",
 
@@ -285,6 +312,12 @@ document.addEventListener("DOMContentLoaded", () => {
         "✓ Test réussi ! Remplace « TON_ID_FORMSPREE » dans index.html par ton vrai ID Formspree pour recevoir les inscrits par mail.",
       formSuccessProd:
         "🎉 C'est noté ! Tu recevras les prochaines offres correspondant à ta recherche dès leur sortie.",
+      formErrorValidation:
+        "⚠️ Vérifie ton adresse e-mail et les champs obligatoires, puis réessaie.",
+      formErrorRateLimit:
+        "⚠️ Trop de tentatives rapprochées. Patiente quelques secondes puis clique à nouveau.",
+      formErrorNetwork:
+        "⚠️ Impossible de contacter le serveur (connexion ou bloqueur). Tes champs sont conservés : réessaie dans un instant.",
       fileProtocolTitle: "Chargement local bloqué par le navigateur",
       fileProtocolHtml:
         "Si tu as ouvert <code>index.html</code> en double-cliquant dessus (<code>file://</code>), le navigateur bloque la lecture de <code>offres.json</code> par sécurité. Lance un petit serveur local (ex. extension <strong>Live Server</strong> sur VS Code ou <code>python -m http.server</code>) : sur <strong>GitHub Pages</strong>, tout fonctionnera automatiquement !",
@@ -294,14 +327,19 @@ document.addEventListener("DOMContentLoaded", () => {
       pageTitle: "CapStage.OS — All International Internships in One Place",
       skipToContent: "Skip to main content",
       navBrandAria: "CapStage - Home",
+      navMainAria: "Main navigation",
       navOffers: "[OFFERS]",
       navCvGuides: "[📄 CV GUIDES]",
+      navCvGuidesShort: "[📄 CV]",
       navReadme: "[ABOUT]",
       navAlerts: "[EMAIL ALERTS]",
+      navAlertsShort: "[🔔 ALERTS]",
       langToggleAria: "Switch language to French (Passer en français)",
 
       heroWinTitle: "🌐 welcome_capstage.exe",
       heroCollapsedHint: "[click to reopen]",
+      heroCollapseBtn: "[− Minimize]",
+      heroExpandBtn: "[+ Expand]",
       heroMinimizeAria: "Minimize welcome window",
       heroExpandAria: "Expand welcome window",
       heroCloseAria: "Close welcome window",
@@ -373,6 +411,7 @@ document.addEventListener("DOMContentLoaded", () => {
       resetFilters: "[Reset filters]",
       mobileFiltersLabel: "Filters",
       mobileFiltersHide: "Hide filters",
+      mobileShowOffersBtn: "[Show {count} offers ↓]",
       scrollTopBtn: "[↑ Filters]",
       scrollTopAria: "Back to filters",
 
@@ -389,8 +428,9 @@ document.addEventListener("DOMContentLoaded", () => {
       activeFilterLanguage: "Language",
 
       offersSectionAria: "Internship search results",
+      offersHeading: "Internship listings",
       offersWinTitle: "📂 internship_offers.db",
-      filterUpdating: "Updating offres_stages.db...",
+      filterUpdating: "Updating internship_offers.db...",
       paginationAria: "Offers pagination",
       paginationPrev: "[ < Prev ]",
       paginationNext: "[ Next > ]",
@@ -400,6 +440,17 @@ document.addEventListener("DOMContentLoaded", () => {
       badgeVisa: "🛂 Visa Support",
       badgeRemote: "💻 Hybrid / Remote",
       badgeDurationUnspecified: "⏳ Duration not specified",
+      badgeLangKorean: "🌐 Korean posting",
+      badgeLangJapanese: "🌐 Japanese posting",
+      durationNoticeStrict: "🗓️ Showing {exact} confirmed “{duration}” internship(s).",
+      durationNoticeExpanded:
+        "🗓️ {exact} confirmed “{duration}” internship(s) first + {unspec} with unspecified duration.",
+      durationNoticeAutoFallback:
+        "🗓️ No role explicitly states “{duration}” here — showing {unspec} unspecified-duration roles (verify on the posting).",
+      durationShowUnspecifiedBtn: "[+ Include {unspec} unspecified durations]",
+      durationHideUnspecifiedBtn: "[− Hide unspecified durations]",
+      durationGridDivider:
+        "⏳ Below: duration not specified in title (verify on company portal)",
       salaryTooltip: "Estimated compensation",
       cardCta: "View offer →",
 
@@ -467,6 +518,12 @@ document.addEventListener("DOMContentLoaded", () => {
         "✓ Test successful! Replace “TON_ID_FORMSPREE” in index.html with your real Formspree ID to receive sign-ups by email.",
       formSuccessProd:
         "🎉 You're on the list! You'll receive the next matching internship offers as soon as they drop.",
+      formErrorValidation:
+        "⚠️ Please check your email address and required fields, then try again.",
+      formErrorRateLimit:
+        "⚠️ Too many attempts. Wait a few seconds and click again.",
+      formErrorNetwork:
+        "⚠️ Could not reach the server (network or blocker). Your inputs are saved — try again shortly.",
       fileProtocolTitle: "Local file loading blocked by browser",
       fileProtocolHtml:
         "If you opened <code>index.html</code> directly via double-click (<code>file://</code>), browsers block reading <code>offres.json</code> for security reasons. Start a local server (e.g. VS Code <strong>Live Server</strong> or <code>python -m http.server</code>) — on <strong>GitHub Pages</strong>, everything works automatically!",
@@ -929,6 +986,12 @@ document.addEventListener("DOMContentLoaded", () => {
       offersHeaderCount.textContent = formatHeaderResultsCount(count);
       offersHeaderCount.hidden = false;
     }
+    if (mobileApplyFiltersBtn) {
+      mobileApplyFiltersBtn.textContent = t("mobileShowOffersBtn").replace(
+        "{count}",
+        String(count)
+      );
+    }
   }
 
   // =========================================================================
@@ -962,7 +1025,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function syncRegionChipsVisual() {
     regionChips.forEach((chip) => {
-      chip.classList.toggle("is-active", (chip.dataset.region || "") === selectedRegion);
+      const isActive = (chip.dataset.region || "") === selectedRegion;
+      chip.classList.toggle("is-active", isActive);
+      chip.setAttribute("aria-pressed", String(isActive));
     });
   }
 
@@ -1584,6 +1649,20 @@ document.addEventListener("DOMContentLoaded", () => {
     return Array.from(degreeSet);
   }
 
+  function getCachedOfferSearchEntry(offer, offerRegion) {
+    if (!offer._searchCache) {
+      offer._searchCache = {};
+    }
+    let entry = offer._searchCache[currentLang];
+    if (!entry) {
+      const stack = getOfferSearchText(offer, offerRegion);
+      const stems = new Set(tokenizeText(stack).map(stemWord));
+      entry = { stack, stems };
+      offer._searchCache[currentLang] = entry;
+    }
+    return entry;
+  }
+
   function getOfferSearchText(offer, offerRegion) {
     const title = offer.titre || offer.title || "";
     const company = offer.entreprise || offer.company || "";
@@ -1677,11 +1756,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const data = await response.json();
       allOffers = Array.isArray(data) ? data : [];
+      allOffers.forEach((offer) => {
+        offer._qualityScore = computeOfferQualityScore(offer);
+      });
       isLoaded = true;
       loadFailed = false;
 
       syncSelectOptionsWithData(allOffers);
-      applyFilters({ withLoading: false, resetPage: true });
+      const restored = restoreInitialFilterState();
+      if (!restored) {
+        applyFilters({ withLoading: false, resetPage: true });
+      }
     } catch (error) {
       console.error("[CapStage] Impossible de charger offres.json :", error);
       loadFailed = true;
@@ -1730,6 +1815,241 @@ document.addEventListener("DOMContentLoaded", () => {
   function isDurationUnspecified(offer) {
     return !offer.duree || /^non pr[eé]cis[eé]$/i.test(String(offer.duree).trim());
   }
+
+  function detectOfferScriptTag(offer) {
+    const title = String((offer && offer.titre) || "");
+    if (/[\uac00-\ud7af]/.test(title)) {
+      return "badgeLangKorean";
+    }
+    if (/[\u3040-\u30ff]/.test(title) || (/[\u4e00-\u9faf]/.test(title) && offer && offer.pays === "Japon")) {
+      return "badgeLangJapanese";
+    }
+    return null;
+  }
+
+  function parseFreshnessScore(dateStr) {
+    const norm = normalizeText(dateStr);
+    if (!norm) return 8;
+    if (norm.includes("aujourd")) return 30;
+    const dayMatch = norm.match(/(\d+)\s*jour/);
+    if (dayMatch) {
+      const days = Number(dayMatch[1]);
+      if (days <= 2) return 24;
+      return 18;
+    }
+    const weekMatch = norm.match(/(\d+)\s*semaine/);
+    if (weekMatch) {
+      const weeks = Number(weekMatch[1]);
+      return weeks <= 1 ? 12 : 6;
+    }
+    return 8;
+  }
+
+  function computeOfferQualityScore(offer) {
+    let q = parseFreshnessScore(offer.datePublication);
+    if (!detectOfferScriptTag(offer)) q += 22;
+    if (offer.conventionFr) q += 12;
+    if (!isDurationUnspecified(offer)) q += 10;
+    if (offer.remuneration && String(offer.remuneration).trim() !== "" && !isUnpaidOffer(offer)) {
+      q += 10;
+    }
+    if (normalizeDomainKey(offer.domaine) !== "Autre") q += 6;
+    return q;
+  }
+
+  function diversifyTopCompanies(offers, windowSize = 18) {
+    if (offers.length <= 3) return offers;
+    const primary = [];
+    const deferred = [];
+    const seenCompanies = new Set();
+
+    for (let i = 0; i < offers.length; i++) {
+      const offer = offers[i];
+      const compKey = normalizeText(offer.entreprise || "");
+      if (primary.length < windowSize && compKey && seenCompanies.has(compKey)) {
+        deferred.push(offer);
+      } else {
+        primary.push(offer);
+        if (compKey) seenCompanies.add(compKey);
+      }
+    }
+    return primary.concat(deferred);
+  }
+
+  const STATE_PARAM_KEYS = [
+    "q",
+    "region",
+    "country",
+    "domain",
+    "duration",
+    "dur_unspec",
+    "conv",
+    "salary",
+    "level",
+    "lang_offer",
+    "page",
+  ];
+
+  function buildFilterStateParams() {
+    const params = new URLSearchParams();
+    const q = searchInput.value.trim();
+    if (q) params.set("q", q);
+    if (selectedRegion) params.set("region", selectedRegion);
+    if (countrySelect.value) params.set("country", countrySelect.value);
+    if (domainSelect.value) params.set("domain", domainSelect.value);
+    if (durationSelect.value) {
+      params.set("duration", durationSelect.value);
+      if (includeUnspecifiedDuration) params.set("dur_unspec", "1");
+    }
+    if (conventionCheckbox.checked) params.set("conv", "1");
+    if (salarySelect && salarySelect.value) params.set("salary", salarySelect.value);
+    if (levelSelect && levelSelect.value) params.set("level", levelSelect.value);
+    if (languageSelect && languageSelect.value) params.set("lang_offer", languageSelect.value);
+    if (currentPage > 1) params.set("page", String(currentPage));
+    return params;
+  }
+
+  function syncUrlAndSessionState() {
+    if (!isLoaded || isRestoringState) return;
+    const params = buildFilterStateParams();
+    const queryStr = params.toString();
+    const hash = window.location.hash || "";
+    const nextUrl = `${window.location.pathname}${queryStr ? `?${queryStr}` : ""}${hash}`;
+    try {
+      window.history.replaceState(null, "", nextUrl);
+    } catch (_) {
+      // Ignore si replaceState est restreint
+    }
+    try {
+      if (queryStr) {
+        sessionStorage.setItem(STORAGE_OFFERS_STATE_KEY, queryStr);
+      } else {
+        sessionStorage.removeItem(STORAGE_OFFERS_STATE_KEY);
+      }
+    } catch (_) {
+      // Ignore si sessionStorage est restreint
+    }
+  }
+
+  function applyStateFromQueryString(queryStr) {
+    const params = new URLSearchParams(queryStr);
+    const hasAnyKnownParam = STATE_PARAM_KEYS.some((k) => params.has(k));
+    if (!hasAnyKnownParam) return false;
+
+    isRestoringState = true;
+    try {
+      searchInput.value = params.get("q") || "";
+      const nextRegion = params.get("region") || "";
+      selectedRegion = REGION_EN_MAP[nextRegion] ? nextRegion : "";
+      populateCountrySelect();
+
+      const nextCountry = params.get("country") || "";
+      if (nextCountry && Array.from(countrySelect.options).some((o) => o.value === nextCountry)) {
+        countrySelect.value = nextCountry;
+      } else {
+        countrySelect.value = "";
+      }
+
+      const nextDomain = normalizeDomainKey(params.get("domain") || "");
+      if (nextDomain && Array.from(domainSelect.options).some((o) => o.value === nextDomain)) {
+        domainSelect.value = nextDomain;
+      } else {
+        domainSelect.value = "";
+      }
+
+      const nextDuration = params.get("duration") || "";
+      if (nextDuration && Array.from(durationSelect.options).some((o) => o.value === nextDuration)) {
+        durationSelect.value = nextDuration;
+        includeUnspecifiedDuration = params.get("dur_unspec") === "1";
+      } else {
+        durationSelect.value = "";
+        includeUnspecifiedDuration = false;
+      }
+
+      conventionCheckbox.checked = params.get("conv") === "1";
+
+      if (salarySelect) {
+        const v = params.get("salary") || "";
+        salarySelect.value = Array.from(salarySelect.options).some((o) => o.value === v) ? v : "";
+      }
+      if (levelSelect) {
+        const v = params.get("level") || "";
+        levelSelect.value = Array.from(levelSelect.options).some((o) => o.value === v) ? v : "";
+      }
+      if (languageSelect) {
+        const v = params.get("lang_offer") || "";
+        languageSelect.value = Array.from(languageSelect.options).some((o) => o.value === v) ? v : "";
+      }
+
+      if (getActiveAdvancedFiltersCount() > 0 && advancedFiltersPanel) {
+        advancedFiltersPanel.hidden = false;
+      }
+
+      const parsedPage = parseInt(params.get("page") || "1", 10);
+      currentPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+
+      syncRegionChipsVisual();
+      syncSuggestionChipsVisual();
+      updateAdvancedToggleBtn();
+      updateMobileFiltersToggleBtn();
+    } finally {
+      isRestoringState = false;
+    }
+
+    applyFilters({ withLoading: false, resetPage: false });
+    return true;
+  }
+
+  function restoreInitialFilterState() {
+    const urlSearch = window.location.search.replace(/^\?/, "");
+    if (urlSearch && applyStateFromQueryString(urlSearch)) {
+      return true;
+    }
+    const cameFromCvStudio =
+      window.location.hash === "#offres-db" ||
+      (document.referrer && /\/cv\.html(\?|#|$)/i.test(document.referrer));
+    try {
+      if (cameFromCvStudio) {
+        const saved = sessionStorage.getItem(STORAGE_OFFERS_STATE_KEY) || "";
+        if (saved && applyStateFromQueryString(saved)) {
+          return true;
+        }
+      } else {
+        sessionStorage.removeItem(STORAGE_OFFERS_STATE_KEY);
+      }
+    } catch (_) {
+      // Ignore si sessionStorage est restreint
+    }
+    return false;
+  }
+
+  window.addEventListener("popstate", () => {
+    if (!isLoaded) return;
+    const urlSearch = window.location.search.replace(/^\?/, "");
+    if (!urlSearch) {
+      isRestoringState = true;
+      searchInput.value = "";
+      selectedRegion = "";
+      populateCountrySelect();
+      countrySelect.value = "";
+      domainSelect.value = "";
+      durationSelect.value = "";
+      includeUnspecifiedDuration = false;
+      conventionCheckbox.checked = false;
+      if (salarySelect) salarySelect.value = "";
+      if (levelSelect) levelSelect.value = "";
+      if (languageSelect) languageSelect.value = "";
+      currentPage = 1;
+      syncRegionChipsVisual();
+      syncSuggestionChipsVisual();
+      updateAdvancedToggleBtn();
+      updateMobileFiltersToggleBtn();
+      isRestoringState = false;
+      applyFilters({ withLoading: false, resetPage: false });
+      return;
+    }
+    applyStateFromQueryString(urlSearch);
+  });
 
   const UNPAID_OFFER_RE = /\b(unpaid|non[\s-]+remunere[es]?)\b/i;
 
@@ -1991,9 +2311,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const rawQuery = searchInput.value.trim();
 
     if (rawQuery) {
+      let inferredCvLink = null;
+      if (!countrySelect.value) {
+        const matchedPlace = findKnownPlaceLabel(rawQuery);
+        if (matchedPlace && !Object.values(REGION_EN_MAP).includes(matchedPlace) && !REGION_EN_MAP[matchedPlace]) {
+          inferredCvLink = getCvLinkForCountry(matchedPlace);
+        } else if (currentFilteredOffers.length > 0) {
+          const uniqueCountries = new Set(
+            currentFilteredOffers.map((o) => o.pays).filter(Boolean)
+          );
+          if (uniqueCountries.size === 1) {
+            inferredCvLink = getCvLinkForCountry(Array.from(uniqueCountries)[0]);
+          }
+        }
+      }
       tags.push({
         key: "search",
         label: `${t("activeFilterSearch")}${sep}« ${rawQuery} »`,
+        cvLink: inferredCvLink,
       });
     }
     if (selectedRegion) {
@@ -2055,7 +2390,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const tagsHtml = tags
       .map((tag) => {
         const tagBtn = `<button type="button" class="active-filter-tag" data-clear-filter="${escapeHtml(tag.key)}" aria-label="${escapeHtml(`${t("activeFilterRemoveAria")} ${tag.label}`)}">[${escapeHtml(tag.label)} ×]</button>`;
-        if (tag.key === "country" && tag.cvLink) {
+        if ((tag.key === "country" || tag.key === "search") && tag.cvLink) {
           const cvLabel = currentLang === "en" ? tag.cvLink.labelEn : tag.cvLink.labelFr;
           return `${tagBtn}<a class="active-filter-cv-btn" href="${escapeHtml(tag.cvLink.url)}">${escapeHtml(cvLabel)}</a>`;
         }
@@ -2063,7 +2398,8 @@ document.addEventListener("DOMContentLoaded", () => {
       })
       .join("");
 
-    activeFiltersBar.innerHTML = `<span class="active-filters-label">${escapeHtml(t("activeFiltersLabel"))}</span>${tagsHtml}`;
+    const resetBtnHtml = `<button type="button" class="active-filter-reset-btn" data-clear-filter="__all__">${escapeHtml(t("resetFilters"))}</button>`;
+    activeFiltersBar.innerHTML = `<span class="active-filters-label">${escapeHtml(t("activeFiltersLabel"))}</span>${tagsHtml}${resetBtnHtml}`;
     activeFiltersBar.hidden = false;
   }
 
@@ -2086,6 +2422,7 @@ document.addEventListener("DOMContentLoaded", () => {
         break;
       case "duration":
         durationSelect.value = "";
+        includeUnspecifiedDuration = false;
         break;
       case "convention":
         conventionCheckbox.checked = false;
@@ -2114,6 +2451,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (expandHeroBtn) {
       expandHeroBtn.setAttribute("aria-expanded", String(!collapsed));
+    }
+    if (closeHeroBtn) {
+      closeHeroBtn.setAttribute("aria-expanded", String(!collapsed));
     }
     if (persist) {
       try {
@@ -2187,7 +2527,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const selectedLevel = levelSelect ? levelSelect.value : "";
     const selectedLanguage = languageSelect ? languageSelect.value : "";
 
-    const scoredOffers = [];
+    const exactScored = [];
+    const unspecifiedDurationScored = [];
 
     for (const offer of allOffers) {
       const offerRegion = getOfferRegion(offer);
@@ -2210,7 +2551,7 @@ document.addEventListener("DOMContentLoaded", () => {
         continue;
       }
 
-      // 4. Filtre Durée (2-3 mois ou 4-6 mois, en conservant aussi les offres à durée non précisée)
+      // 4. Filtre Durée (sépare clairement durées confirmées et durées non précisées)
       const durationUnspecified = isDurationUnspecified(offer);
       if (
         selectedDuration &&
@@ -2236,11 +2577,13 @@ document.addEventListener("DOMContentLoaded", () => {
         continue;
       }
 
-      // 6. Recherche mot-clé bilingue avec stems, synonymes & passerelles formation
+      // 6. Recherche mot-clé bilingue avec stems, synonymes & passerelles formation (avec cache par offre)
       let score = 0;
       if (parsedQuery) {
-        const searchableStack = getOfferSearchText(offer, offerRegion);
-        const offerStems = new Set(tokenizeText(searchableStack).map(stemWord));
+        const { stack: searchableStack, stems: offerStems } = getCachedOfferSearchEntry(
+          offer,
+          offerRegion
+        );
         score = computeSearchScore(
           searchableStack,
           offerStems,
@@ -2253,73 +2596,85 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
-      const durationPriority =
-        selectedDuration && !durationUnspecified && offer.dureeCategorie === selectedDuration
-          ? 1
-          : 0;
-      scoredOffers.push({ offer, score, durationPriority });
+      const qualityScore =
+        typeof offer._qualityScore === "number"
+          ? offer._qualityScore
+          : computeOfferQualityScore(offer);
+      const entry = { offer, score, qualityScore };
+
+      if (selectedDuration && durationUnspecified) {
+        unspecifiedDurationScored.push(entry);
+      } else {
+        exactScored.push(entry);
+      }
     }
 
-    if (parsedQuery || selectedDuration) {
-      scoredOffers.sort((a, b) => {
-        if (parsedQuery && b.score !== a.score) {
-          return b.score - a.score;
-        }
-        if (selectedDuration && b.durationPriority !== a.durationPriority) {
-          return b.durationPriority - a.durationPriority;
-        }
-        return 0;
-      });
+    const compareScored = (a, b) => {
+      if (parsedQuery && b.score !== a.score) {
+        return b.score - a.score;
+      }
+      return b.qualityScore - a.qualityScore;
+    };
+
+    exactScored.sort(compareScored);
+    unspecifiedDurationScored.sort(compareScored);
+
+    exactDurationMatchCount = exactScored.length;
+    unspecifiedDurationPoolCount = unspecifiedDurationScored.length;
+    autoFallbackUnspecifiedDuration =
+      Boolean(selectedDuration) &&
+      exactDurationMatchCount === 0 &&
+      unspecifiedDurationPoolCount > 0;
+
+    let finalOffers;
+    if (!selectedDuration) {
+      finalOffers = exactScored.map((item) => item.offer);
+    } else if (includeUnspecifiedDuration || autoFallbackUnspecifiedDuration) {
+      finalOffers = exactScored
+        .map((item) => item.offer)
+        .concat(unspecifiedDurationScored.map((item) => item.offer));
+    } else {
+      finalOffers = exactScored.map((item) => item.offer);
     }
 
-    currentFilteredOffers = scoredOffers.map((item) => item.offer);
+    if (!parsedQuery && !selectedCountry) {
+      if (selectedDuration && includeUnspecifiedDuration && exactDurationMatchCount > 0) {
+        const head = diversifyTopCompanies(finalOffers.slice(0, exactDurationMatchCount), 18);
+        const tail = diversifyTopCompanies(finalOffers.slice(exactDurationMatchCount), 18);
+        finalOffers = head.concat(tail);
+      } else {
+        finalOffers = diversifyTopCompanies(finalOffers, 18);
+      }
+    }
+
+    currentFilteredOffers = finalOffers;
     if (resetPage) {
       currentPage = 1;
-    }
-
-    const activeFilters = hasActiveFilters();
-    resetFiltersBtn.hidden = !activeFilters;
-    if (filtersFooter) {
-      filtersFooter.hidden = !activeFilters;
-    }
-    updateAdvancedToggleBtn();
-    renderActiveFiltersBar();
-
-    if (withLoading && !prefersReducedMotion()) {
-      clearTimeout(filterLoadingTimer);
-      offersGrid.hidden = true;
-      emptyState.hidden = true;
-      if (paginationBar) {
-        paginationBar.hidden = true;
-      }
-      if (filterLoadingState) {
-        filterLoadingState.hidden = true;
-        void filterLoadingState.offsetWidth; // Redémarre proprement l'animation CSS
-        filterLoadingState.hidden = false;
-      }
-
-      filterLoadingTimer = setTimeout(() => {
-        filterLoadingTimer = null;
-        if (filterLoadingState) {
-          filterLoadingState.hidden = true;
-        }
-        updateToolbar(currentFilteredOffers.length);
-        renderCurrentPage();
-      }, FILTER_LOADING_MS);
-      return;
-    }
-
-    // Si un micro-chargement est déjà en cours (ex. clic sur [FR | EN] pendant les 400 ms),
-    // on le laisse terminer naturellement sans l'annuler.
-    if (filterLoadingTimer) {
-      return;
     }
 
     if (filterLoadingState) {
       filterLoadingState.hidden = true;
     }
+
     updateToolbar(currentFilteredOffers.length);
+    renderDurationFilterNotice();
     renderCurrentPage();
+
+    if (withLoading && !prefersReducedMotion()) {
+      triggerTitlebarFeedback();
+    }
+  }
+
+  function triggerTitlebarFeedback() {
+    if (!offersWindow) return;
+    clearTimeout(feedbackFlashTimer);
+    offersWindow.classList.remove("is-updating");
+    void offersWindow.offsetWidth;
+    offersWindow.classList.add("is-updating");
+    feedbackFlashTimer = setTimeout(() => {
+      offersWindow.classList.remove("is-updating");
+      feedbackFlashTimer = null;
+    }, FEEDBACK_FLASH_MS);
   }
 
   function updateToolbar(count) {
@@ -2359,8 +2714,62 @@ document.addEventListener("DOMContentLoaded", () => {
     return [1, "...", page - 1, page, page + 1, "...", totalPages];
   }
 
+  function renderDurationFilterNotice() {
+    if (!durationFilterNotice) return;
+    const selectedDuration = durationSelect.value;
+    if (
+      !selectedDuration ||
+      (exactDurationMatchCount === 0 && unspecifiedDurationPoolCount === 0)
+    ) {
+      durationFilterNotice.innerHTML = "";
+      durationFilterNotice.hidden = true;
+      return;
+    }
+
+    const durationLabel = getSelectedOptionLabel(durationSelect);
+
+    if (autoFallbackUnspecifiedDuration) {
+      const msg = t("durationNoticeAutoFallback")
+        .replace("{duration}", durationLabel)
+        .replace("{unspec}", String(unspecifiedDurationPoolCount));
+      durationFilterNotice.innerHTML = `<span class="duration-notice-text">${escapeHtml(msg)}</span>`;
+      durationFilterNotice.hidden = false;
+      return;
+    }
+
+    if (unspecifiedDurationPoolCount === 0) {
+      const msg = t("durationNoticeStrict")
+        .replace("{exact}", String(exactDurationMatchCount))
+        .replace("{duration}", durationLabel);
+      durationFilterNotice.innerHTML = `<span class="duration-notice-text">${escapeHtml(msg)}</span>`;
+      durationFilterNotice.hidden = false;
+      return;
+    }
+
+    const msgKey = includeUnspecifiedDuration ? "durationNoticeExpanded" : "durationNoticeStrict";
+    const msg = t(msgKey)
+      .replace("{exact}", String(exactDurationMatchCount))
+      .replace("{duration}", durationLabel)
+      .replace("{unspec}", String(unspecifiedDurationPoolCount));
+    const btnLabel = (
+      includeUnspecifiedDuration
+        ? t("durationHideUnspecifiedBtn")
+        : t("durationShowUnspecifiedBtn")
+    ).replace("{unspec}", String(unspecifiedDurationPoolCount));
+
+    durationFilterNotice.innerHTML = `
+      <span class="duration-notice-text">${escapeHtml(msg)}</span>
+      <button type="button" class="duration-notice-btn" data-toggle-unspecified-duration="1">
+        ${escapeHtml(btnLabel)}
+      </button>
+    `;
+    durationFilterNotice.hidden = false;
+  }
+
   function renderCurrentPage() {
     if (currentFilteredOffers.length === 0) {
+      currentPage = 1;
+      syncUrlAndSessionState();
       offersGrid.innerHTML = "";
       offersGrid.hidden = true;
       if (paginationBar) {
@@ -2377,13 +2786,31 @@ document.addEventListener("DOMContentLoaded", () => {
     const total = currentFilteredOffers.length;
     const totalPages = Math.max(1, Math.ceil(total / perPage));
     currentPage = Math.min(Math.max(1, currentPage), totalPages);
+    syncUrlAndSessionState();
 
     const startIdx = (currentPage - 1) * perPage;
     const endIdx = Math.min(startIdx + perPage, total);
     const pageSlice = currentFilteredOffers.slice(startIdx, endIdx);
 
+    const showUnspecifiedDivider =
+      Boolean(durationSelect.value) &&
+      includeUnspecifiedDuration &&
+      exactDurationMatchCount > 0 &&
+      unspecifiedDurationPoolCount > 0;
+
+    const cardsHtml = [];
+    pageSlice.forEach((offer, idx) => {
+      const globalIdx = startIdx + idx;
+      if (showUnspecifiedDivider && globalIdx === exactDurationMatchCount) {
+        cardsHtml.push(
+          `<div class="offers-grid-divider">${escapeHtml(t("durationGridDivider"))}</div>`
+        );
+      }
+      cardsHtml.push(createOfferCardHtml(offer));
+    });
+
     offersGrid.hidden = false;
-    offersGrid.innerHTML = pageSlice.map((offer) => createOfferCardHtml(offer)).join("");
+    offersGrid.innerHTML = cardsHtml.join("");
 
     renderPagination(total, totalPages, startIdx + 1, endIdx, perPage);
   }
@@ -2469,6 +2896,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (offer.teletravailPartiel) {
       badges.push(`<span class="badge badge-remote">${escapeHtml(t("badgeRemote"))}</span>`);
     }
+    const scriptLangKey = detectOfferScriptTag(offer);
+    if (scriptLangKey) {
+      badges.push(`<span class="badge badge-script-lang">${escapeHtml(t(scriptLangKey))}</span>`);
+    }
     if (durationUnspecified) {
       badges.push(
         `<span class="badge badge-duration-unspecified">${escapeHtml(t("badgeDurationUnspecified"))}</span>`
@@ -2477,6 +2908,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const badgesHtml =
       badges.length > 0 ? `<div class="offer-badges">${badges.join("")}</div>` : "";
+
+    const normCity = normalizeText(displayCity);
+    const normRawCity = normalizeText(offer.ville || "");
+    const normCountryFr = normalizeText(offer.pays || "");
+    const normCountryEn = normalizeText(COUNTRY_EN_MAP[offer.pays] || "");
+    const normDisplayCountry = normalizeText(displayCountry);
+    const isDuplicateCityCountry =
+      !normCity ||
+      normCity === normDisplayCountry ||
+      normRawCity === normCountryFr ||
+      (normCountryEn && normRawCity === normCountryEn);
+    const locationText = isDuplicateCityCountry
+      ? escapeHtml(displayCountry)
+      : `${escapeHtml(displayCity)}, ${escapeHtml(displayCountry)}`;
 
     return `
       <article class="offer-card">
@@ -2490,12 +2935,12 @@ document.addEventListener("DOMContentLoaded", () => {
             }
           </div>
 
-          <h2 class="offer-title">${escapeHtml(displayTitle)}</h2>
+          <h3 class="offer-title">${escapeHtml(displayTitle)}</h3>
           <p class="offer-company">${escapeHtml(offer.entreprise)}</p>
 
           <div class="offer-details">
             <span class="detail-chip">
-              ${getOfferFlagHtml(offer)}${escapeHtml(displayCity)}, ${escapeHtml(displayCountry)}
+              ${getOfferFlagHtml(offer)}${locationText}
             </span>
             ${durationHtml}
             ${remunerationHtml}
@@ -2523,6 +2968,27 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
   }
 
+  function findKnownPlaceLabel(rawText) {
+    const norm = normalizeText(rawText);
+    if (!norm || norm.length < 3) return "";
+    for (const [frRegion, enRegion] of Object.entries(REGION_EN_MAP)) {
+      if (normalizeText(frRegion) === norm || normalizeText(enRegion) === norm) {
+        return formatRegion(frRegion);
+      }
+    }
+    const allCountryKeys = new Set([
+      ...Object.keys(COUNTRY_EN_MAP),
+      ...Object.keys(COUNTRY_REGIONS),
+    ]);
+    for (const frCountry of allCountryKeys) {
+      const enCountry = COUNTRY_EN_MAP[frCountry] || "";
+      if (normalizeText(frCountry) === norm || (enCountry && normalizeText(enCountry) === norm)) {
+        return formatCountry(frCountry);
+      }
+    }
+    return "";
+  }
+
   function showSmartEmptyState() {
     emptyState.hidden = false;
 
@@ -2530,8 +2996,11 @@ document.addEventListener("DOMContentLoaded", () => {
       emptyCountryInput.value = formatCountry(countrySelect.value);
     } else if (selectedRegion) {
       emptyCountryInput.value = formatRegion(selectedRegion);
-    } else if (searchInput.value.trim() && !emptyCountryInput.value) {
-      emptyCountryInput.value = searchInput.value.trim();
+    } else if (searchInput.value.trim()) {
+      const matchedPlace = findKnownPlaceLabel(searchInput.value.trim());
+      if (matchedPlace) {
+        emptyCountryInput.value = matchedPlace;
+      }
     }
 
     if (domainSelect.value) {
@@ -2569,7 +3038,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const currentNorm = normalizeText(searchInput.value);
     suggestionChips.forEach((chip) => {
       const chipQuery = normalizeText(getSuggestionQuery(chip));
-      chip.classList.toggle("is-active", currentNorm !== "" && currentNorm === chipQuery);
+      const isActive = currentNorm !== "" && currentNorm === chipQuery;
+      chip.classList.toggle("is-active", isActive);
+      chip.setAttribute("aria-pressed", String(isActive));
     });
   }
 
@@ -2581,6 +3052,7 @@ document.addEventListener("DOMContentLoaded", () => {
     countrySelect.value = "";
     domainSelect.value = "";
     durationSelect.value = "";
+    includeUnspecifiedDuration = false;
     conventionCheckbox.checked = false;
     if (salarySelect) salarySelect.value = "";
     if (levelSelect) levelSelect.value = "";
@@ -2598,6 +3070,30 @@ document.addEventListener("DOMContentLoaded", () => {
       updateMobileFiltersToggleBtn();
     });
   }
+
+  if (mobileApplyFiltersBtn && mobileCollapsibleFilters) {
+    mobileApplyFiltersBtn.addEventListener("click", () => {
+      mobileCollapsibleFilters.classList.remove("is-open");
+      updateMobileFiltersToggleBtn();
+      if (offersSection) {
+        offersSection.scrollIntoView({ behavior: getScrollBehavior(), block: "start" });
+      }
+    });
+  }
+
+  function updateRailEndFade(rail) {
+    if (!rail) return;
+    const isAtEnd =
+      rail.scrollWidth <= rail.clientWidth + 4 ||
+      rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 8;
+    rail.classList.toggle("is-scrolled-end", isAtEnd);
+  }
+
+  document.querySelectorAll(".region-shortcuts, .search-suggestions").forEach((rail) => {
+    rail.addEventListener("scroll", () => updateRailEndFade(rail), { passive: true });
+    window.addEventListener("resize", () => updateRailEndFade(rail), { passive: true });
+    requestAnimationFrame(() => updateRailEndFade(rail));
+  });
 
   if (scrollTopBtn) {
     const syncScrollTopVisibility = () => {
@@ -2628,7 +3124,7 @@ document.addEventListener("DOMContentLoaded", () => {
       lastOffersPerPage = nextPerPage;
       lastCompactPagination = nextCompact;
 
-      if (isLoaded && !filterLoadingTimer) {
+      if (isLoaded) {
         const totalPages = Math.max(1, Math.ceil(currentFilteredOffers.length / nextPerPage));
         currentPage = Math.min(Math.max(1, currentPage), totalPages);
         renderCurrentPage();
@@ -2651,19 +3147,37 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function syncSearchSectionScrollHint() {
+    if (!searchSection) return;
+    const hasMore =
+      window.innerWidth >= 1200 &&
+      searchSection.scrollHeight - searchSection.scrollTop - searchSection.clientHeight > 6;
+    searchSection.classList.toggle("has-scroll-more", hasMore);
+  }
+
+  if (searchSection) {
+    searchSection.addEventListener("scroll", syncSearchSectionScrollHint, { passive: true });
+    window.addEventListener("resize", syncSearchSectionScrollHint, { passive: true });
+    syncSearchSectionScrollHint();
+  }
+
   if (toggleAdvancedFiltersBtn && advancedFiltersPanel) {
     toggleAdvancedFiltersBtn.addEventListener("click", () => {
       advancedFiltersPanel.hidden = !advancedFiltersPanel.hidden;
       updateAdvancedToggleBtn();
+      syncSearchSectionScrollHint();
     });
   }
 
-  // Écouteurs suggestions rapides de recherche
+  // Écouteurs suggestions rapides de recherche (clic sur une puce déjà active = désactivation)
   suggestionChips.forEach((chip) => {
     chip.addEventListener("click", () => {
       const queryText = getSuggestionQuery(chip);
       if (!queryText) return;
-      searchInput.value = queryText;
+      const isAlreadyActive =
+        normalizeText(searchInput.value) !== "" &&
+        normalizeText(searchInput.value) === normalizeText(queryText);
+      searchInput.value = isAlreadyActive ? "" : queryText;
       syncSuggestionChipsVisual();
       triggerFilterChange();
     });
@@ -2691,7 +3205,21 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   countrySelect.addEventListener("change", triggerFilterChange);
   domainSelect.addEventListener("change", triggerFilterChange);
-  durationSelect.addEventListener("change", triggerFilterChange);
+  durationSelect.addEventListener("change", () => {
+    if (!durationSelect.value) {
+      includeUnspecifiedDuration = false;
+    }
+    triggerFilterChange();
+  });
+
+  if (durationFilterNotice) {
+    durationFilterNotice.addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-toggle-unspecified-duration]");
+      if (!btn) return;
+      includeUnspecifiedDuration = !includeUnspecifiedDuration;
+      applyFilters({ withLoading: false, resetPage: true });
+    });
+  }
   conventionCheckbox.addEventListener("change", triggerFilterChange);
   if (salarySelect) salarySelect.addEventListener("change", triggerFilterChange);
   if (levelSelect) levelSelect.addEventListener("change", triggerFilterChange);
@@ -2811,6 +3339,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+      if (!alertModal.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+        return;
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
@@ -2850,7 +3383,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (actionUrl.includes("TON_ID_FORMSPREE")) {
         event.preventDefault();
-        showFormSuccess(form, "formSuccessDemo");
+        showFormFeedback(form, "formSuccessDemo", false);
         form.reset();
         return;
       }
@@ -2872,14 +3405,18 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         if (response.ok) {
-          showFormSuccess(form, "formSuccessProd");
+          showFormFeedback(form, "formSuccessProd", false);
           form.reset();
+        } else if (response.status === 429) {
+          showFormFeedback(form, "formErrorRateLimit", true);
+        } else if (response.status >= 400 && response.status < 500) {
+          showFormFeedback(form, "formErrorValidation", true);
         } else {
-          form.submit();
+          showFormFeedback(form, "formErrorNetwork", true);
         }
       } catch (err) {
         console.error("[CapStage] Erreur lors de l'envoi Formspree :", err);
-        form.submit();
+        showFormFeedback(form, "formErrorNetwork", true);
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -2889,14 +3426,14 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  function showFormSuccess(form, feedbackKey) {
+  function showFormFeedback(form, feedbackKey, isError = false) {
     let feedbackEl = form.querySelector(".form-feedback");
     if (!feedbackEl) {
       feedbackEl = document.createElement("div");
-      feedbackEl.className = "form-feedback";
-      feedbackEl.setAttribute("role", "status");
       form.appendChild(feedbackEl);
     }
+    feedbackEl.className = isError ? "form-feedback is-error" : "form-feedback";
+    feedbackEl.setAttribute("role", isError ? "alert" : "status");
     feedbackEl.dataset.feedbackKey = feedbackKey;
     feedbackEl.textContent = t(feedbackKey);
   }
@@ -2905,6 +3442,10 @@ document.addEventListener("DOMContentLoaded", () => {
     activeFiltersBar.addEventListener("click", (event) => {
       const btn = event.target.closest("button[data-clear-filter]");
       if (!btn) return;
+      if (btn.dataset.clearFilter === "__all__") {
+        resetAllFilters();
+        return;
+      }
       clearSingleFilter(btn.dataset.clearFilter);
     });
   }

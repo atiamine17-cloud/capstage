@@ -2,17 +2,17 @@
 <html lang="fr" data-lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>CapStage.OS — Guides &amp; Modèles de CV Internationaux</title>
   <meta
     name="description"
-    content="Guides et structures de CV internationaux pour étudiants français : États-Unis, Canada, Royaume-Uni, Australie, Japon (Rirekisho), Corée du Sud (Iryeokseo), Allemagne et Suisse (Lebenslauf)."
+    content="Guides et templates .docx de CV internationaux pour étudiants français : États-Unis, Canada, Royaume-Uni, Australie, Japon (Rirekisho), Corée du Sud (Iryeokseo), Allemagne, Suisse et Asie du Sud-Est."
   />
 
   <meta property="og:title" content="Adapte ton CV aux codes du pays visé — CapStage.OS" />
   <meta
     property="og:description"
-    content="5 standards de CV internationaux expliqués (US/Canada, UK/Australie, Japon, Corée du Sud, Allemagne/Suisse) avec aperçus structurels et squelettes prêts à copier."
+    content="6 standards de CV internationaux (9 guides pays : US/Canada, UK/Australie, Japon, Corée du Sud, Allemagne/Suisse, Asie du Sud-Est) avec double standard local/multinationale et templates .docx gratuits."
   />
   <meta property="og:type" content="website" />
 
@@ -34,7 +34,7 @@
   <noscript>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css" />
   </noscript>
-  <link rel="stylesheet" href="style.css?v=1.8" />
+  <link rel="stylesheet" href="style.css?v=1.9" />
 
   <!-- Microsoft Clarity -->
   <script type="text/javascript">
@@ -53,10 +53,10 @@
     <div class="container navbar-inner">
       <a href="index.html" class="brand" aria-label="CapStage - Retour aux offres" data-i18n-aria="navBrandAria">
         <span class="brand-logo" aria-hidden="true">💾</span>
-        <span class="brand-name">CAP<span>STAGE</span>.OS</span>
+        <span class="brand-name">CAP<span>STAGE</span><em class="brand-ext">.OS</em></span>
       </a>
 
-      <nav class="navbar-actions">
+      <nav class="navbar-actions" aria-label="Navigation principale" data-i18n-aria="navMainAria">
         <a href="index.html#offres-db" class="nav-link nav-link-cv" data-i18n="navOffers">[OFFRES]</a>
         <a href="cv.html" class="nav-link nav-cv-highlight is-active hide-mobile" aria-current="page" data-i18n="navCvGuides">[📄 GUIDES CV]</a>
         <a href="index.html#comment-ca-marche" class="nav-link hide-mobile" data-i18n="navReadme">[À PROPOS]</a>
@@ -72,7 +72,8 @@
         </button>
 
         <button type="button" class="btn btn-primary btn-sm" id="openModalBtn">
-          <span data-i18n="navAlerts">[ALERTES EMAIL]</span>
+          <span class="nav-label-full" data-i18n="navAlerts">[ALERTES EMAIL]</span>
+          <span class="nav-label-short" data-i18n="navAlertsShort">[🔔 ALERTES]</span>
         </button>
       </nav>
     </div>
@@ -103,7 +104,7 @@
             </h1>
 
             <p class="hero-subtitle cv-hero-subtitle" data-i18n="cvHeroSubtitle">
-              Un CV français classique (photo, âge, 2 colonnes Canva) est souvent rejeté automatiquement à l'étranger. Choisis ta zone pour voir les vraies règles locales et copier une structure prête à remplir.
+              Un CV français classique (photo, âge, 2 colonnes Canva) est souvent rejeté automatiquement à l'étranger. Choisis ta zone pour voir les vraies règles locales et télécharger gratuitement le bon template Word (.docx).
             </p>
 
             <!-- Sélecteur des 5 modèles (rail horizontal tactile sur mobile) -->
@@ -120,7 +121,8 @@
     </section>
 
     <!-- ======================== FENÊTRE PRINCIPALE : modele_cv.doc ======================== -->
-    <section id="cvDocSection" class="cv-doc-section" aria-live="polite">
+    <section id="cvDocSection" class="cv-doc-section">
+      <div id="cvLiveStatus" class="sr-only" role="status" aria-live="polite"></div>
       <div class="container">
         <div class="os-window cv-doc-window">
           <div class="window-titlebar">
@@ -150,7 +152,7 @@
       <div class="footer-links">
         <span data-i18n="footerStatus">STATUT : 100 % GRATUIT</span>
         <span class="footer-sep" aria-hidden="true">|</span>
-        <span id="appVersion" class="footer-version">BUILD : v1.8</span>
+        <span id="appVersion" class="footer-version">BUILD : v1.9</span>
         <span class="footer-sep" aria-hidden="true">|</span>
         <button type="button" class="footer-link-btn" id="footerOpenModalBtn" data-i18n="footerAlertBtn">
           [CRÉER UNE ALERTE]
@@ -250,6 +252,6 @@
     </div>
   </div>
 
-  <script src="cv.js?v=1.8"></script>
+  <script src="cv.js?v=1.9"></script>
 </body>
 </html>
